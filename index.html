@@ -6949,11 +6949,17 @@ ${articlesDetail}
     <strong>Aviso:</strong> Herramienta orientativa de estudio. Verificá siempre artículos, escalas y plazos con la normativa vigente y manuales del MPF Neuquén.
   </div>
 
-  <!-- Bloque de Autoguardado y Respaldo PC/Celular -->
+  <!-- Autoguardado Automático (localStorage + IndexedDB) + Respaldo JSON -->
   <script>
   (function () {
-    const PROGRESS_KEY = 'lexar_nqn_full_progress_v1';
-    const PERSISTED_KEYS = [
+    const LS_KEY = 'lexar_nqn_autosave_v2';
+    const DB_NAME = 'LexArNQN_DB';
+    const STORE_NAME = 'app_data';
+    const BASE_CASES_COUNT = (typeof CONCURSO_CASES !== 'undefined' && Array.isArray(CONCURSO_CASES))
+      ? CONCURSO_CASES.length
+      : 0;
+
+    const STATE_KEYS = [
       'customGeneratedCase',
       'customGeneratedCases',
       'selectedCaseIdx',
@@ -6969,54 +6975,122 @@ ${articlesDetail}
       'aiMessages'
     ];
 
-    function saveLexarProgress() {
-      if (typeof state === 'undefined') return;
-      try {
-        const snapshot = {};
-        PERSISTED_KEYS.forEach((k) => {
-          if (state[k] !== undefined) {
-            snapshot[k] = k === 'aiMessages' && Array.isArray(state[k]) ? state[k].slice(-40) : state[k];
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject('Sin IndexedDB');
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME);
           }
-        });
-        const studioOut = document.getElementById('studio-output');
-        const studioFacts = document.getElementById('studio-facts');
-        const studioLegajo = document.getElementById('studio-legajo');
-        if (studioOut) snapshot.__studioOutput = studioOut.value;
-        if (studioFacts) snapshot.__studioFacts = studioFacts.value;
-        if (studioLegajo) snapshot.__studioLegajo = studioLegajo.value;
-        localStorage.setItem(PROGRESS_KEY, JSON.stringify(snapshot));
-      } catch (e) {}
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
     }
 
-    function restoreLexarProgress() {
-      if (typeof state === 'undefined') return;
-      try {
-        const raw = localStorage.getItem(PROGRESS_KEY);
-        if (!raw) return;
-        const saved = JSON.parse(raw);
-        PERSISTED_KEYS.forEach((k) => {
-          if (saved[k] !== undefined && saved[k] !== null) state[k] = saved[k];
+    function saveToIndexedDB(payload) {
+      openDB().then((db) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(payload, 'latest');
+      }).catch(() => {});
+    }
+
+    function loadFromIndexedDB() {
+      return openDB().then((db) => {
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get('latest');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
         });
-        if (saved.__studioFacts && document.getElementById('studio-facts')) document.getElementById('studio-facts').value = saved.__studioFacts;
-        if (saved.__studioLegajo && document.getElementById('studio-legajo')) document.getElementById('studio-legajo').value = saved.__studioLegajo;
-        if (saved.__studioOutput && document.getElementById('studio-output')) {
-          const el = document.getElementById('studio-output');
-          el.value = saved.__studioOutput;
-          el.classList.remove('hidden');
-          const empty = document.getElementById('studio-empty-state');
-          const actions = document.getElementById('studio-export-actions');
-          if (empty) empty.classList.add('hidden');
-          if (actions) actions.classList.remove('hidden');
+      }).catch(() => null);
+    }
+
+    function buildSnapshot() {
+      if (typeof state === 'undefined') return null;
+      const snap = { savedAt: Date.now(), stateData: {}, extraCases: [] };
+
+      STATE_KEYS.forEach((k) => {
+        if (state[k] !== undefined) {
+          snap.stateData[k] = (k === 'aiMessages' && Array.isArray(state[k]))
+            ? state[k].slice(-40)
+            : state[k];
         }
+      });
+
+      if (typeof CONCURSO_CASES !== 'undefined' && Array.isArray(CONCURSO_CASES) && CONCURSO_CASES.length > BASE_CASES_COUNT) {
+        snap.extraCases = CONCURSO_CASES.slice(BASE_CASES_COUNT);
+      }
+
+      const studioOut = document.getElementById('studio-output');
+      const studioFacts = document.getElementById('studio-facts');
+      const studioLegajo = document.getElementById('studio-legajo');
+      if (studioOut) snap.studioOutput = studioOut.value;
+      if (studioFacts) snap.studioFacts = studioFacts.value;
+      if (studioLegajo) snap.studioLegajo = studioLegajo.value;
+
+      return snap;
+    }
+
+    function persistNow() {
+      const snap = buildSnapshot();
+      if (!snap) return;
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(snap));
       } catch (e) {}
+      saveToIndexedDB(snap);
+    }
+
+    function applySnapshot(snap) {
+      if (!snap || typeof state === 'undefined') return false;
+      let restoredSomething = false;
+
+      if (snap.stateData) {
+        STATE_KEYS.forEach((k) => {
+          if (snap.stateData[k] !== undefined && snap.stateData[k] !== null) {
+            state[k] = snap.stateData[k];
+            restoredSomething = true;
+          }
+        });
+      }
+
+      if (Array.isArray(snap.extraCases) && snap.extraCases.length > 0 && typeof CONCURSO_CASES !== 'undefined') {
+        const existingTitles = new Set(CONCURSO_CASES.map((c) => c.titulo));
+        snap.extraCases.forEach((c) => {
+          if (c && !existingTitles.has(c.titulo)) {
+            CONCURSO_CASES.push(c);
+            restoredSomething = true;
+          }
+        });
+      }
+
+      if (snap.studioFacts && document.getElementById('studio-facts')) {
+        document.getElementById('studio-facts').value = snap.studioFacts;
+      }
+      if (snap.studioLegajo && document.getElementById('studio-legajo')) {
+        document.getElementById('studio-legajo').value = snap.studioLegajo;
+      }
+      if (snap.studioOutput && document.getElementById('studio-output')) {
+        const el = document.getElementById('studio-output');
+        el.value = snap.studioOutput;
+        el.classList.remove('hidden');
+        const empty = document.getElementById('studio-empty-state');
+        const actions = document.getElementById('studio-export-actions');
+        if (empty) empty.classList.add('hidden');
+        if (actions) actions.classList.remove('hidden');
+      }
+
+      return restoredSomething;
     }
 
     function exportBackupFile() {
-      saveLexarProgress();
+      persistNow();
       const bundle = {
         app: 'LexAr NQN Pro',
         exportedAt: new Date().toISOString(),
-        progress: JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}'),
+        snapshot: buildSnapshot(),
         fiscalTasks: JSON.parse(localStorage.getItem('lexar_fiscal_tasks') || '{}'),
         secuestroTasks: JSON.parse(localStorage.getItem('lexar_secuestro_tasks') || '{}')
       };
@@ -7029,7 +7103,7 @@ ${articlesDetail}
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      if (typeof showToast === 'function') showToast('Respaldo descargado.');
+      if (typeof showToast === 'function') showToast('Respaldo JSON descargado.');
     }
 
     function importBackupFile(file) {
@@ -7038,16 +7112,17 @@ ${articlesDetail}
       reader.onload = function (ev) {
         try {
           const bundle = JSON.parse(ev.target.result);
-          if (!bundle || !bundle.progress) throw new Error('Formato inválido');
-          localStorage.setItem(PROGRESS_KEY, JSON.stringify(bundle.progress));
+          const snap = bundle.snapshot || bundle.progress;
+          if (!snap) throw new Error('Formato inválido');
           if (bundle.fiscalTasks) localStorage.setItem('lexar_fiscal_tasks', JSON.stringify(bundle.fiscalTasks));
           if (bundle.secuestroTasks) localStorage.setItem('lexar_secuestro_tasks', JSON.stringify(bundle.secuestroTasks));
-          restoreLexarProgress();
+          applySnapshot(snap);
+          persistNow();
           if (typeof renderMainContent === 'function') renderMainContent();
           if (typeof renderAiMessages === 'function') renderAiMessages();
-          if (typeof showToast === 'function') showToast('Progreso restaurado correctamente.');
+          if (typeof showToast === 'function') showToast('Casos, resúmenes y progreso restaurados.');
         } catch (err) {
-          if (typeof showToast === 'function') showToast('Archivo de respaldo no válido.', true);
+          if (typeof showToast === 'function') showToast('El archivo JSON no es válido.', true);
         }
       };
       reader.readAsText(file);
@@ -7075,26 +7150,60 @@ ${articlesDetail}
       });
     }
 
-    restoreLexarProgress();
+    // 1. Restaurar al abrir
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) applySnapshot(JSON.parse(raw));
+    } catch (e) {}
+
+    loadFromIndexedDB().then((dbSnap) => {
+      if (!localStorage.getItem(LS_KEY) && dbSnap && applySnapshot(dbSnap)) {
+        if (typeof renderMainContent === 'function') renderMainContent();
+        if (typeof renderAiMessages === 'function') renderAiMessages();
+      }
+    });
+
+    // 2. Autoguardar ante cambios y respuestas de IA
     const origRenderMain = window.renderMainContent;
     if (typeof origRenderMain === 'function') {
       window.renderMainContent = function () {
-        saveLexarProgress();
-        return origRenderMain.apply(this, arguments);
+        const res = origRenderMain.apply(this, arguments);
+        persistNow();
+        return res;
       };
     }
+
     const origRenderAi = window.renderAiMessages;
     if (typeof origRenderAi === 'function') {
       window.renderAiMessages = function () {
-        saveLexarProgress();
-        return origRenderAi.apply(this, arguments);
+        const res = origRenderAi.apply(this, arguments);
+        persistNow();
+        return res;
       };
     }
+
+    const origFetch = window.fetch;
+    if (typeof origFetch === 'function') {
+      window.fetch = function () {
+        return origFetch.apply(this, arguments).then((response) => {
+          setTimeout(persistNow, 400);
+          return response;
+        });
+      };
+    }
+
     ['studio-output', 'studio-facts', 'studio-legajo'].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.addEventListener('input', saveLexarProgress);
+      if (el) el.addEventListener('input', persistNow);
     });
-    window.addEventListener('beforeunload', saveLexarProgress);
+
+    // 3. Guardar al cerrar o minimizar en celular
+    window.addEventListener('beforeunload', persistNow);
+    window.addEventListener('pagehide', persistNow);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') persistNow();
+    });
+
     mountBackupBar();
     if (typeof renderMainContent === 'function') renderMainContent();
   })();
