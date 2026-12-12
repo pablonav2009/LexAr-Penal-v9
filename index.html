@@ -6949,22 +6949,21 @@ ${articlesDetail}
     <strong>Aviso:</strong> Herramienta orientativa de estudio. Verificá siempre artículos, escalas y plazos con la normativa vigente y manuales del MPF Neuquén.
   </div>
 
-  <!-- Autoguardado Automático (localStorage + IndexedDB) + Respaldo JSON -->
+  <!-- Autoguardado Automático (localStorage + IndexedDB) + Etiquetas de Delito + Respaldo JSON -->
   <script>
   (function () {
-    const LS_KEY = 'lexar_nqn_autosave_v2';
+    const LS_KEY = 'lexar_nqn_autosave_v3';
     const DB_NAME = 'LexArNQN_DB';
     const STORE_NAME = 'app_data';
-    const BASE_CASES_COUNT = (typeof CONCURSO_CASES !== 'undefined' && Array.isArray(CONCURSO_CASES))
-      ? CONCURSO_CASES.length
-      : 0;
 
     const STATE_KEYS = [
-      'customGeneratedCase',
-      'customGeneratedCases',
+      'generatedCasesHistory',
+      'activeGeneratedCaseIdx',
       'selectedCaseIdx',
+      'caseBuilder',
+      'summaryBuilder',
       'studySummaryOutput',
-      'savedSummaries',
+      'studySummaryTitle',
       'customQuizQuestions',
       'quizAnswers',
       'quizSubmitted',
@@ -6974,6 +6973,52 @@ ${articlesDetail}
       'userTier',
       'aiMessages'
     ];
+
+    const BASE_DELITO_TAGS = {
+      'emp-caso-1': 'Art. 163 • Hurto Inhibidor',
+      'emp-caso-2': 'Art. 167 • Robo Efracción (Tent.)',
+      'emp-caso-3': 'Art. 239 • Desobediencia / Género',
+      'caso-1': 'Art. 166 • Robo c/ Arma',
+      'caso-2': 'Art. 34 inc. 6 / 239 • Leg. Defensa',
+      'caso-3': 'Art. 163 • Hurto Inhibidor'
+    };
+
+    function tagBaseCases() {
+      if (typeof CONCURSO_CASES_EMPLEADO !== 'undefined' && Array.isArray(CONCURSO_CASES_EMPLEADO)) {
+        CONCURSO_CASES_EMPLEADO.forEach((c) => {
+          if (c && !c.delitoTag) c.delitoTag = BASE_DELITO_TAGS[c.id] || c.area || 'Caso Práctico';
+        });
+      }
+      if (typeof CONCURSO_CASES !== 'undefined' && Array.isArray(CONCURSO_CASES)) {
+        CONCURSO_CASES.forEach((c) => {
+          if (c && !c.delitoTag) c.delitoTag = BASE_DELITO_TAGS[c.id] || c.area || 'Caso Concurso';
+        });
+      }
+    }
+
+    function buildCurrentBuilderDelitoTag() {
+      if (typeof state === 'undefined' || !state.caseBuilder || typeof ALL_OFFENSES === 'undefined') {
+        return 'Caso IA';
+      }
+      const prim = ALL_OFFENSES.find((o) => o.id === state.caseBuilder.primaryOffenseId);
+      const sec = state.caseBuilder.secondaryOffenseId
+        ? ALL_OFFENSES.find((o) => o.id === state.caseBuilder.secondaryOffenseId)
+        : null;
+      if (!prim) return 'Caso IA';
+      const shortTitle = prim.titulo.length > 26 ? prim.titulo.slice(0, 25).trim() + '…' : prim.titulo;
+      let tag = `Art. ${prim.numero} • ${shortTitle}`;
+      if (sec) tag += ` + Art. ${sec.numero}`;
+      return tag;
+    }
+
+    function ensureGeneratedCaseTags() {
+      if (typeof state === 'undefined' || !Array.isArray(state.generatedCasesHistory)) return;
+      state.generatedCasesHistory.forEach((c) => {
+        if (c && !c.delitoTag) {
+          c.delitoTag = buildCurrentBuilderDelitoTag();
+        }
+      });
+    }
 
     function openDB() {
       return new Promise((resolve, reject) => {
@@ -6993,7 +7038,7 @@ ${articlesDetail}
     function saveToIndexedDB(payload) {
       openDB().then((db) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).put(payload, 'latest');
+        tx.objectStore(STORE_NAME).put(payload, 'latest_v3');
       }).catch(() => {});
     }
 
@@ -7001,7 +7046,7 @@ ${articlesDetail}
       return openDB().then((db) => {
         return new Promise((resolve) => {
           const tx = db.transaction(STORE_NAME, 'readonly');
-          const req = tx.objectStore(STORE_NAME).get('latest');
+          const req = tx.objectStore(STORE_NAME).get('latest_v3');
           req.onsuccess = () => resolve(req.result || null);
           req.onerror = () => resolve(null);
         });
@@ -7010,7 +7055,8 @@ ${articlesDetail}
 
     function buildSnapshot() {
       if (typeof state === 'undefined') return null;
-      const snap = { savedAt: Date.now(), stateData: {}, extraCases: [] };
+      ensureGeneratedCaseTags();
+      const snap = { savedAt: Date.now(), stateData: {} };
 
       STATE_KEYS.forEach((k) => {
         if (state[k] !== undefined) {
@@ -7019,10 +7065,6 @@ ${articlesDetail}
             : state[k];
         }
       });
-
-      if (typeof CONCURSO_CASES !== 'undefined' && Array.isArray(CONCURSO_CASES) && CONCURSO_CASES.length > BASE_CASES_COUNT) {
-        snap.extraCases = CONCURSO_CASES.slice(BASE_CASES_COUNT);
-      }
 
       const studioOut = document.getElementById('studio-output');
       const studioFacts = document.getElementById('studio-facts');
@@ -7050,21 +7092,27 @@ ${articlesDetail}
       if (snap.stateData) {
         STATE_KEYS.forEach((k) => {
           if (snap.stateData[k] !== undefined && snap.stateData[k] !== null) {
-            state[k] = snap.stateData[k];
+            if (typeof snap.stateData[k] === 'object' && !Array.isArray(snap.stateData[k]) && typeof state[k] === 'object' && state[k] !== null) {
+              state[k] = Object.assign({}, state[k], snap.stateData[k]);
+            } else {
+              state[k] = snap.stateData[k];
+            }
             restoredSomething = true;
           }
         });
       }
 
-      if (Array.isArray(snap.extraCases) && snap.extraCases.length > 0 && typeof CONCURSO_CASES !== 'undefined') {
-        const existingTitles = new Set(CONCURSO_CASES.map((c) => c.titulo));
+      if (Array.isArray(snap.extraCases) && snap.extraCases.length > 0 && Array.isArray(state.generatedCasesHistory)) {
+        const existingTitles = new Set(state.generatedCasesHistory.map((c) => c.titulo));
         snap.extraCases.forEach((c) => {
           if (c && !existingTitles.has(c.titulo)) {
-            CONCURSO_CASES.push(c);
+            state.generatedCasesHistory.push(c);
             restoredSomething = true;
           }
         });
       }
+
+      ensureGeneratedCaseTags();
 
       if (snap.studioFacts && document.getElementById('studio-facts')) {
         document.getElementById('studio-facts').value = snap.studioFacts;
@@ -7083,6 +7131,86 @@ ${articlesDetail}
       }
 
       return restoredSomething;
+    }
+
+    window.deleteSavedGeneratedCase = function (gIdx) {
+      if (typeof state === 'undefined' || !Array.isArray(state.generatedCasesHistory)) return;
+      state.generatedCasesHistory.splice(gIdx, 1);
+      if (state.generatedCasesHistory.length === 0) {
+        state.activeGeneratedCaseIdx = null;
+      } else if (state.activeGeneratedCaseIdx !== null) {
+        state.activeGeneratedCaseIdx = Math.max(0, Math.min(state.activeGeneratedCaseIdx, state.generatedCasesHistory.length - 1));
+      }
+      persistNow();
+      if (typeof renderMainContent === 'function') renderMainContent();
+      if (typeof showToast === 'function') showToast('Caso generado eliminado.');
+    };
+
+    function enhanceCaseLabelsWithOffenseTags() {
+      if (typeof state === 'undefined' || state.activeView !== 'study' || state.studyTab !== 'casos') return;
+      const root = document.getElementById('main-content');
+      if (!root) return;
+
+      tagBaseCases();
+      ensureGeneratedCaseTags();
+
+      const baseList = typeof getActiveConcursoCasesList === 'function' ? getActiveConcursoCasesList() : [];
+      const esc = typeof escapeHtml === 'function' ? escapeHtml : (s) => String(s || '');
+
+      root.querySelectorAll('button[onclick^="selectCaseIndex("]').forEach((btn) => {
+        const m = btn.getAttribute('onclick').match(/selectCaseIndex\((\d+)\)/);
+        if (!m) return;
+        const idx = parseInt(m[1], 10);
+        const c = baseList[idx];
+        if (!c) return;
+        const isSel = state.activeGeneratedCaseIdx === null && state.selectedCaseIdx === idx;
+        btn.className = `px-3 py-2 rounded-xl text-left border transition-all max-w-[240px] ${
+          isSel
+            ? 'bg-emerald-600 text-white border-emerald-500 shadow'
+            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-emerald-400'
+        }`;
+        btn.innerHTML = `
+          <div class="text-[10px] font-extrabold uppercase tracking-wider truncate ${isSel ? 'text-emerald-100' : 'text-emerald-600 dark:text-emerald-400'}">
+            ${esc(c.delitoTag)}
+          </div>
+          <div class="text-[11px] font-semibold truncate opacity-90">${esc(c.titulo)}</div>
+        `;
+      });
+
+      root.querySelectorAll('button[onclick^="selectGeneratedCaseIndex("]').forEach((btn) => {
+        const m = btn.getAttribute('onclick').match(/selectGeneratedCaseIndex\((\d+)\)/);
+        if (!m) return;
+        const gIdx = parseInt(m[1], 10);
+        const c = state.generatedCasesHistory[gIdx];
+        if (!c) return;
+        const isSel = state.activeGeneratedCaseIdx === gIdx;
+        btn.className = `px-3 py-2 rounded-xl text-left border transition-all max-w-[260px] flex items-center gap-2 ${
+          isSel
+            ? 'bg-indigo-600 text-white border-indigo-500 shadow'
+            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-indigo-400'
+        }`;
+        btn.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider truncate ${isSel ? 'text-indigo-100' : 'text-indigo-600 dark:text-indigo-400'}">
+              <span class="px-1 rounded ${isSel ? 'bg-white/20 text-white' : 'bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300'}">IA</span>
+              <span class="truncate">${esc(c.delitoTag)}</span>
+            </div>
+            <div class="text-[11px] font-semibold truncate opacity-90">${esc(c.titulo)}</div>
+          </div>
+          <span onclick="event.stopPropagation(); window.deleteSavedGeneratedCase(${gIdx})" title="Eliminar caso guardado" class="px-1.5 py-0.5 rounded text-[10px] font-bold hover:bg-rose-500 hover:text-white opacity-70 hover:opacity-100 shrink-0">✕</span>
+        `;
+      });
+
+      const activeCase = typeof getActiveConcursoCase === 'function' ? getActiveConcursoCase() : null;
+      if (activeCase && activeCase.delitoTag) {
+        const areaBadge = root.querySelector('.rounded-2xl.border.border-slate-200 span.uppercase');
+        if (areaBadge && !areaBadge.parentElement.querySelector('.lexar-delito-pill')) {
+          const pill = document.createElement('span');
+          pill.className = 'lexar-delito-pill ml-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300';
+          pill.textContent = activeCase.delitoTag;
+          areaBadge.insertAdjacentElement('afterend', pill);
+        }
+      }
     }
 
     function exportBackupFile() {
@@ -7150,9 +7278,10 @@ ${articlesDetail}
       });
     }
 
-    // 1. Restaurar al abrir
+    // 1. Etiquetar casos base y restaurar progreso guardado
+    tagBaseCases();
     try {
-      const raw = localStorage.getItem(LS_KEY);
+      const raw = localStorage.getItem(LS_KEY) || localStorage.getItem('lexar_nqn_autosave_v2');
       if (raw) applySnapshot(JSON.parse(raw));
     } catch (e) {}
 
@@ -7163,11 +7292,12 @@ ${articlesDetail}
       }
     });
 
-    // 2. Autoguardar ante cambios y respuestas de IA
+    // 2. Interceptar renderizados para etiquetar botones y guardar al instante
     const origRenderMain = window.renderMainContent;
     if (typeof origRenderMain === 'function') {
       window.renderMainContent = function () {
         const res = origRenderMain.apply(this, arguments);
+        enhanceCaseLabelsWithOffenseTags();
         persistNow();
         return res;
       };
@@ -7179,16 +7309,6 @@ ${articlesDetail}
         const res = origRenderAi.apply(this, arguments);
         persistNow();
         return res;
-      };
-    }
-
-    const origFetch = window.fetch;
-    if (typeof origFetch === 'function') {
-      window.fetch = function () {
-        return origFetch.apply(this, arguments).then((response) => {
-          setTimeout(persistNow, 400);
-          return response;
-        });
       };
     }
 
