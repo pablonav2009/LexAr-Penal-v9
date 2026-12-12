@@ -6945,8 +6945,159 @@ ${articlesDetail}
       renderNavigationTrees();
     });
   </script>
-   <div style="position:fixed;bottom:0;left:0;right:0;background:#1e293b;color:#f8fafc;font-size:12px;text-align:center;padding:8px 12px;z-index:9999;border-top:1px solid #334155;">
-  <strong>Aviso:</strong> Herramienta orientativa de estudio. Verificá siempre artículos, escalas y plazos con la normativa vigente y manuales del MPF Neuquén.
-</div>
+   <div style="position:fixed;bottom:0;left:0;right:0;background:#1e293b;color:#f8fafc;font-size:12px;text-align:center;padding:8px 12px calc(8px + env(safe-area-inset-bottom, 0px));z-index:9999;border-top:1px solid #334155;">
+    <strong>Aviso:</strong> Herramienta orientativa de estudio. Verificá siempre artículos, escalas y plazos con la normativa vigente y manuales del MPF Neuquén.
+  </div>
+
+  <!-- Bloque de Autoguardado y Respaldo PC/Celular -->
+  <script>
+  (function () {
+    const PROGRESS_KEY = 'lexar_nqn_full_progress_v1';
+    const PERSISTED_KEYS = [
+      'customGeneratedCase',
+      'customGeneratedCases',
+      'selectedCaseIdx',
+      'studySummaryOutput',
+      'savedSummaries',
+      'customQuizQuestions',
+      'quizAnswers',
+      'quizSubmitted',
+      'flashcardIdx',
+      'studyTab',
+      'globalRole',
+      'userTier',
+      'aiMessages'
+    ];
+
+    function saveLexarProgress() {
+      if (typeof state === 'undefined') return;
+      try {
+        const snapshot = {};
+        PERSISTED_KEYS.forEach((k) => {
+          if (state[k] !== undefined) {
+            snapshot[k] = k === 'aiMessages' && Array.isArray(state[k]) ? state[k].slice(-40) : state[k];
+          }
+        });
+        const studioOut = document.getElementById('studio-output');
+        const studioFacts = document.getElementById('studio-facts');
+        const studioLegajo = document.getElementById('studio-legajo');
+        if (studioOut) snapshot.__studioOutput = studioOut.value;
+        if (studioFacts) snapshot.__studioFacts = studioFacts.value;
+        if (studioLegajo) snapshot.__studioLegajo = studioLegajo.value;
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify(snapshot));
+      } catch (e) {}
+    }
+
+    function restoreLexarProgress() {
+      if (typeof state === 'undefined') return;
+      try {
+        const raw = localStorage.getItem(PROGRESS_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        PERSISTED_KEYS.forEach((k) => {
+          if (saved[k] !== undefined && saved[k] !== null) state[k] = saved[k];
+        });
+        if (saved.__studioFacts && document.getElementById('studio-facts')) document.getElementById('studio-facts').value = saved.__studioFacts;
+        if (saved.__studioLegajo && document.getElementById('studio-legajo')) document.getElementById('studio-legajo').value = saved.__studioLegajo;
+        if (saved.__studioOutput && document.getElementById('studio-output')) {
+          const el = document.getElementById('studio-output');
+          el.value = saved.__studioOutput;
+          el.classList.remove('hidden');
+          const empty = document.getElementById('studio-empty-state');
+          const actions = document.getElementById('studio-export-actions');
+          if (empty) empty.classList.add('hidden');
+          if (actions) actions.classList.remove('hidden');
+        }
+      } catch (e) {}
+    }
+
+    function exportBackupFile() {
+      saveLexarProgress();
+      const bundle = {
+        app: 'LexAr NQN Pro',
+        exportedAt: new Date().toISOString(),
+        progress: JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}'),
+        fiscalTasks: JSON.parse(localStorage.getItem('lexar_fiscal_tasks') || '{}'),
+        secuestroTasks: JSON.parse(localStorage.getItem('lexar_secuestro_tasks') || '{}')
+      };
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lexar-nqn-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      if (typeof showToast === 'function') showToast('Respaldo descargado.');
+    }
+
+    function importBackupFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        try {
+          const bundle = JSON.parse(ev.target.result);
+          if (!bundle || !bundle.progress) throw new Error('Formato inválido');
+          localStorage.setItem(PROGRESS_KEY, JSON.stringify(bundle.progress));
+          if (bundle.fiscalTasks) localStorage.setItem('lexar_fiscal_tasks', JSON.stringify(bundle.fiscalTasks));
+          if (bundle.secuestroTasks) localStorage.setItem('lexar_secuestro_tasks', JSON.stringify(bundle.secuestroTasks));
+          restoreLexarProgress();
+          if (typeof renderMainContent === 'function') renderMainContent();
+          if (typeof renderAiMessages === 'function') renderAiMessages();
+          if (typeof showToast === 'function') showToast('Progreso restaurado correctamente.');
+        } catch (err) {
+          if (typeof showToast === 'function') showToast('Archivo de respaldo no válido.', true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function mountBackupBar() {
+      if (document.getElementById('lexar-backup-floating')) return;
+      const bar = document.createElement('div');
+      bar.id = 'lexar-backup-floating';
+      bar.className = 'fixed bottom-14 left-4 z-40 flex items-center gap-1.5 bg-slate-900/95 text-slate-100 border border-slate-700 px-3 py-1.5 rounded-full shadow-xl text-[11px] backdrop-blur';
+      bar.innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-emerald-400" title="Autoguardado activo"></span>
+        <span class="font-semibold hidden sm:inline">Autoguardado</span>
+        <button type="button" id="lexar-export-btn" class="px-2 py-0.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors">Exportar</button>
+        <label class="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer transition-colors">
+          Importar
+          <input type="file" id="lexar-import-input" accept=".json,application/json" class="hidden" />
+        </label>
+      `;
+      document.body.appendChild(bar);
+      document.getElementById('lexar-export-btn').addEventListener('click', exportBackupFile);
+      document.getElementById('lexar-import-input').addEventListener('change', (e) => {
+        importBackupFile(e.target.files[0]);
+        e.target.value = '';
+      });
+    }
+
+    restoreLexarProgress();
+    const origRenderMain = window.renderMainContent;
+    if (typeof origRenderMain === 'function') {
+      window.renderMainContent = function () {
+        saveLexarProgress();
+        return origRenderMain.apply(this, arguments);
+      };
+    }
+    const origRenderAi = window.renderAiMessages;
+    if (typeof origRenderAi === 'function') {
+      window.renderAiMessages = function () {
+        saveLexarProgress();
+        return origRenderAi.apply(this, arguments);
+      };
+    }
+    ['studio-output', 'studio-facts', 'studio-legajo'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', saveLexarProgress);
+    });
+    window.addEventListener('beforeunload', saveLexarProgress);
+    mountBackupBar();
+    if (typeof renderMainContent === 'function') renderMainContent();
+  })();
+  </script>
 </body>
 </html>
