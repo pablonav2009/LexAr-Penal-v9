@@ -7431,18 +7431,19 @@ ${articlesDetail}
     bar = document.createElement('div');
     bar.id = 'lexar-backup-floating';
     bar.className = 'no-print';
-    bar.style.cssText = 'position:fixed;bottom:4px;left:12px;z-index:45;display:flex;align-items:center;gap:6px;background:rgba(15,23,42,0.92);border:1px solid #334155;border-radius:999px;padding:3px 8px;font-family:system-ui,sans-serif;font-size:10px;color:#cbd5e1;backdrop-filter:blur(6px);box-shadow:0 4px 12px rgba(0,0,0,0.35);';
+    bar.style.cssText = 'position:fixed;bottom:6px;left:10px;z-index:45;display:flex;align-items:center;gap:5px;background:rgba(15,23,42,0.9);border:1px solid #334155;border-radius:999px;padding:2px 7px;font-family:system-ui,sans-serif;font-size:10px;color:#cbd5e1;backdrop-filter:blur(6px);box-shadow:0 4px 12px rgba(0,0,0,0.3);';
     document.body.appendChild(bar);
   } else {
-    bar.style.bottom = '4px';
-    bar.style.padding = '3px 8px';
-    bar.style.gap = '6px';
+    bar.style.bottom = '6px';
+    bar.style.left = '10px';
+    bar.style.padding = '2px 7px';
+    bar.style.gap = '5px';
   }
 
   if (document.getElementById('lexar-logout-btn')) return;
 
   const emailLabel = document.createElement('span');
-  emailLabel.className = 'hidden md:inline text-slate-400 max-w-[115px] truncate pl-1.5 border-l border-slate-700/80 text-[10px] leading-none';
+  emailLabel.className = 'hidden md:inline text-slate-400 max-w-[95px] truncate pl-1.5 border-l border-slate-700/80 text-[10px] leading-none';
   emailLabel.textContent = user && user.email ? user.email : '';
 
   const logoutBtn = document.createElement('button');
@@ -7457,14 +7458,6 @@ ${articlesDetail}
   bar.appendChild(emailLabel);
   bar.appendChild(logoutBtn);
 }
-
-  // Desplegar/ocultar caja de solicitud
-  if (toggleReqBtn && reqBox) {
-    toggleReqBtn.addEventListener('click', function () {
-      const open = reqBox.style.display === 'block';
-      reqBox.style.display = open ? 'none' : 'block';
-    });
-  }
 
   // Envío sin recargar página hacia Netlify Forms
   if (reqForm) {
