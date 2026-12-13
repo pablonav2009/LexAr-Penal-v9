@@ -7329,7 +7329,7 @@ ${articlesDetail}
   })();
   </script>
 <!-- ==================== BLOQUEO POR CORREO AUTORIZADO (NETLIFY IDENTITY) ==================== -->
-<div id="lexar-auth-gate" style="position:fixed;inset:0;z-index:40;background:#0f172a;color:#f8fafc;display:none;align-items:center;justify-content:center;padding:20px;font-family:'Inter',system-ui,sans-serif;">
+<div id="lexar-auth-gate" style="position:fixed;inset:0;z-index:30;background:#0f172a;color:#f8fafc;display:none;align-items:center;justify-content:center;padding:20px;font-family:'Inter',system-ui,sans-serif;">
   <div style="max-width:420px;width:100%;background:#1e293b;border:1px solid #334155;border-radius:20px;padding:32px 28px;text-align:center;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);">
     <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:16px;background:rgba(217,119,6,0.18);border:1px solid rgba(245,158,11,0.4);display:flex;align-items:center;justify-content:center;color:#fbbf24;">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -7361,18 +7361,17 @@ ${articlesDetail}
 
   if (window.location.protocol === 'file:') return;
 
-  function hasAuthHash() {
-    return /(invite_token|recovery_token|confirmation_token|email_change_token)=/i.test(window.location.hash || '');
-  }
-
-  function setStatus(msg) {
-    if (!statusEl) return;
-    statusEl.textContent = msg || '';
-    statusEl.style.display = msg ? 'block' : 'none';
+  function hasToken() {
+    return /(invite_token|recovery_token|confirmation_token|email_change_token)=/i.test(
+      (window.location.hash || '') + (window.location.search || '')
+    );
   }
 
   function showGate(msg) {
-    setStatus(msg || '');
+    if (statusEl) {
+      statusEl.textContent = msg || '';
+      statusEl.style.display = msg ? 'block' : 'none';
+    }
     if (gate) {
       gate.style.display = 'flex';
       gate.style.pointerEvents = 'auto';
@@ -7380,7 +7379,10 @@ ${articlesDetail}
   }
 
   function hideGate() {
-    setStatus('');
+    if (statusEl) {
+      statusEl.textContent = '';
+      statusEl.style.display = 'none';
+    }
     if (gate) {
       gate.style.display = 'none';
       gate.style.pointerEvents = 'none';
@@ -7408,17 +7410,22 @@ ${articlesDetail}
     bar.appendChild(logoutBtn);
   }
 
-  function initAuth() {
-    if (!window.netlifyIdentity || window.__lexarAuthInited) return;
-    window.__lexarAuthInited = true;
+  function bindAuth() {
+    if (!window.netlifyIdentity || window.__lexarIdentityBoundV2) return;
+    window.__lexarIdentityBoundV2 = true;
 
-    const openedWithToken = hasAuthHash();
+    const hadToken = hasToken();
 
     window.netlifyIdentity.on('init', function (user) {
       if (user) {
         hideGate();
         mountBadge(user);
-      } else if (openedWithToken) {
+        try {
+          if (window.location.hash) {
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        } catch (e) {}
+      } else if (hadToken) {
         hideGate();
       } else {
         showGate('');
@@ -7441,8 +7448,8 @@ ${articlesDetail}
     });
 
     window.netlifyIdentity.on('error', function (err) {
-      const msg = err && err.message ? String(err.message) : '';
-      showGate(msg || 'No se pudo validar el acceso. Reenviá la invitación o probá con Forgot password.');
+      const m = err && err.message ? String(err.message) : '';
+      showGate(m ? 'Aviso: ' + m + ' — Reenviá la invitación o tocá Ingresar y luego Forgot password.' : 'No se pudo completar el enlace.');
     });
 
     window.netlifyIdentity.init({ APIUrl: API_URL });
@@ -7450,9 +7457,8 @@ ${articlesDetail}
 
   if (loginBtn) {
     loginBtn.addEventListener('click', function () {
-      setStatus('');
       if (window.netlifyIdentity) {
-        initAuth();
+        bindAuth();
         window.netlifyIdentity.open('login');
       } else {
         showGate('Cargando servicio de acceso...');
@@ -7460,17 +7466,17 @@ ${articlesDetail}
     });
   }
 
-  if (!hasAuthHash()) {
+  if (!hasToken()) {
     showGate('');
   }
 
-  const checkTimer = setInterval(function () {
+  const timer = setInterval(function () {
     if (window.netlifyIdentity) {
-      clearInterval(checkTimer);
-      initAuth();
+      clearInterval(timer);
+      bindAuth();
     }
   }, 100);
-  setTimeout(function () { clearInterval(checkTimer); }, 5000);
+  setTimeout(function () { clearInterval(timer); }, 5000);
 })();
 </script>
 </body>
