@@ -7329,7 +7329,7 @@ ${articlesDetail}
   })();
   </script>
 <!-- ==================== BLOQUEO POR CORREO AUTORIZADO (NETLIFY IDENTITY) ==================== -->
-<div id="lexar-auth-gate" style="position:fixed;inset:0;z-index:2147483640;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:20px;font-family:'Inter',system-ui,sans-serif;">
+<div id="lexar-auth-gate" style="position:fixed;inset:0;z-index:50;background:#0f172a;color:#f8fafc;display:none;align-items:center;justify-content:center;padding:20px;font-family:'Inter',system-ui,sans-serif;">
   <div style="max-width:420px;width:100%;background:#1e293b;border:1px solid #334155;border-radius:20px;padding:32px 28px;text-align:center;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);">
     <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:16px;background:rgba(217,119,6,0.18);border:1px solid rgba(245,158,11,0.4);display:flex;align-items:center;justify-content:center;color:#fbbf24;">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -7359,15 +7359,12 @@ ${articlesDetail}
   const loginBtn = document.getElementById('lexar-login-btn');
   const statusEl = document.getElementById('lexar-auth-status');
 
-  if (window.location.protocol === 'file:') {
-    if (gate) gate.style.display = 'none';
-    return;
-  }
+  if (window.location.protocol === 'file:') return;
 
-  function hasToken() {
-    return /(invite_token|recovery_token|confirmation_token|email_change_token)=/i.test(
-      (window.location.hash || '') + (window.location.search || '')
-    );
+  function readTokenType() {
+    const raw = (window.location.hash || '') + (window.location.search || '');
+    const m = raw.match(/(invite_token|recovery_token|confirmation_token|email_change_token)=([^&]+)/i);
+    return m ? m[1].toLowerCase() : '';
   }
 
   function showGate(msg) {
@@ -7389,9 +7386,6 @@ ${articlesDetail}
     if (gate) {
       gate.style.display = 'none';
       gate.style.pointerEvents = 'none';
-    }
-    if (window.location.hash) {
-      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
     }
   }
 
@@ -7416,34 +7410,44 @@ ${articlesDetail}
     bar.appendChild(logoutBtn);
   }
 
-  function setupIdentity() {
-    if (!window.netlifyIdentity || window.__lexarIdentityReady) return;
-    window.__lexarIdentityReady = true;
+  function connectIdentity() {
+    if (!window.netlifyIdentity || window.__lexarIdentityConnected) return;
+    window.__lexarIdentityConnected = true;
 
-    const tokenPresent = hasToken();
+    const tokenType = readTokenType();
 
     window.netlifyIdentity.on('init', function (user) {
       if (user) {
         hideGate();
         mountBadge(user);
-      } else if (tokenPresent) {
-        showGate('Completá el cuadro de invitación o contraseña que se abrió para activar tu sesión.');
+        if (window.location.hash) {
+          try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+        }
+        return;
+      }
+
+      if (tokenType) {
+        hideGate();
         setTimeout(function () {
           if (window.netlifyIdentity && !(window.netlifyIdentity.currentUser && window.netlifyIdentity.currentUser())) {
-            window.netlifyIdentity.open();
+            window.netlifyIdentity.open(tokenType === 'invite_token' ? 'signup' : 'login');
           }
-        }, 120);
-      } else {
-        showGate('');
+        }, 100);
+        return;
       }
+
+      showGate('');
     });
 
     window.netlifyIdentity.on('login', function (user) {
       hideGate();
       mountBadge(user);
+      if (window.location.hash) {
+        try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+      }
       setTimeout(function () {
         if (window.netlifyIdentity) window.netlifyIdentity.close();
-      }, 80);
+      }, 60);
     });
 
     window.netlifyIdentity.on('close', function () {
@@ -7451,8 +7455,8 @@ ${articlesDetail}
       if (current) {
         hideGate();
         mountBadge(current);
-      } else {
-        showGate('Aún no iniciaste sesión con un correo autorizado.');
+      } else if (!readTokenType()) {
+        showGate('');
       }
     });
 
@@ -7462,7 +7466,7 @@ ${articlesDetail}
 
     window.netlifyIdentity.on('error', function (err) {
       const msg = err && err.message ? String(err.message) : '';
-      showGate(msg || 'No se pudo validar el acceso.');
+      showGate(msg || 'No se pudo validar el enlace o el usuario. Reenviá la invitación desde Netlify.');
     });
 
     window.netlifyIdentity.init({ APIUrl: API_URL });
@@ -7471,7 +7475,7 @@ ${articlesDetail}
   if (loginBtn) {
     loginBtn.addEventListener('click', function () {
       if (window.netlifyIdentity) {
-        setupIdentity();
+        connectIdentity();
         window.netlifyIdentity.open('login');
       } else {
         showGate('Cargando servicio de acceso...');
@@ -7479,13 +7483,21 @@ ${articlesDetail}
     });
   }
 
+  if (readTokenType()) {
+    hideGate();
+  }
+
+  let ticks = 0;
   const poll = setInterval(function () {
+    ticks++;
     if (window.netlifyIdentity) {
       clearInterval(poll);
-      setupIdentity();
+      connectIdentity();
+    } else if (ticks >= 30) {
+      clearInterval(poll);
+      if (!readTokenType()) showGate('');
     }
-  }, 120);
-  setTimeout(function () { clearInterval(poll); }, 4000);
+  }, 100);
 })();
 </script>
 </body>
