@@ -7426,13 +7426,20 @@ ${articlesDetail}
   }
 
  function mountBadge(user) {
-  const bar = document.getElementById('lexar-backup-floating');
-  if (!bar || document.getElementById('lexar-logout-btn')) return;
+  let bar = document.getElementById('lexar-backup-floating');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'lexar-backup-floating';
+    bar.className = 'no-print';
+    bar.style.cssText = 'position:fixed;bottom:4px;left:12px;z-index:45;display:flex;align-items:center;gap:6px;background:rgba(15,23,42,0.92);border:1px solid #334155;border-radius:999px;padding:3px 8px;font-family:system-ui,sans-serif;font-size:10px;color:#cbd5e1;backdrop-filter:blur(6px);box-shadow:0 4px 12px rgba(0,0,0,0.35);';
+    document.body.appendChild(bar);
+  } else {
+    bar.style.bottom = '4px';
+    bar.style.padding = '3px 8px';
+    bar.style.gap = '6px';
+  }
 
-  // Bajar un poco más y afinar la barra
-  bar.style.bottom = '4px';
-  bar.style.padding = '3px 8px';
-  bar.style.gap = '6px';
+  if (document.getElementById('lexar-logout-btn')) return;
 
   const emailLabel = document.createElement('span');
   emailLabel.className = 'hidden md:inline text-slate-400 max-w-[115px] truncate pl-1.5 border-l border-slate-700/80 text-[10px] leading-none';
