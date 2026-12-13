@@ -7343,15 +7343,12 @@ ${articlesDetail}
       LexAr NQN Pro
     </h2>
     <p style="font-size:13px;line-height:1.55;color:#cbd5e1;margin:0 0 22px;">
-      Esta aplicación es de uso privado. Para ingresar necesitás que tu correo electrónico haya sido previamente invitado y autorizado por el administrador.
+      Esta aplicación es de uso privado. Ingresá con tu correo previamente autorizado por el administrador.
     </p>
     <button type="button" id="lexar-login-btn" style="width:100%;padding:13px 18px;border-radius:12px;border:none;background:#d97706;color:#ffffff;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 10px 15px -3px rgba(217,119,6,0.35);">
       Ingresar con mi correo autorizado
     </button>
     <p id="lexar-auth-status" style="display:none;font-size:12px;color:#fbbf24;margin:12px 0 0;line-height:1.45;"></p>
-    <p style="font-size:11px;color:#94a3b8;margin:16px 0 0;line-height:1.45;">
-      Si recibiste una invitación o enlace de contraseña por email, abrilo para crear tu clave por única vez.
-    </p>
   </div>
 </div>
 
@@ -7367,8 +7364,11 @@ ${articlesDetail}
     return;
   }
 
-  function hasPendingAuthToken() {
-    return /#(invite_token|recovery_token|confirmation_token)=/.test(window.location.hash || '');
+  // Detecta token de invitación o recuperación en hash (#) o query (?)
+  const fullUrl = window.location.href;
+  const hasToken = /(invite_token|recovery_token|confirmation_token)=/.test(fullUrl);
+  if (hasToken && gate) {
+    gate.style.display = 'none';
   }
 
   function showStatus(msg) {
@@ -7382,21 +7382,12 @@ ${articlesDetail}
     mountUserSessionBadge(user);
   }
 
-  function lockApp() {
-    if (hasPendingAuthToken()) {
-      if (gate) gate.style.display = 'none';
-      return;
-    }
-    if (gate) gate.style.display = 'flex';
-  }
-
   function mountUserSessionBadge(user) {
     const bar = document.getElementById('lexar-backup-floating');
     if (!bar || document.getElementById('lexar-logout-btn')) return;
 
     const emailLabel = document.createElement('span');
     emailLabel.className = 'hidden md:inline text-slate-400 max-w-[140px] truncate pl-1 border-l border-slate-700';
-    emailLabel.title = user && user.email ? user.email : 'Sesión activa';
     emailLabel.textContent = user && user.email ? user.email : '';
 
     const logoutBtn = document.createElement('button');
@@ -7412,18 +7403,18 @@ ${articlesDetail}
     bar.appendChild(logoutBtn);
   }
 
-  function bindIdentityEvents() {
-    if (!window.netlifyIdentity || window.__lexarIdentityBound) return;
-    window.__lexarIdentityBound = true;
+  function startIdentity() {
+    if (!window.netlifyIdentity || window.__lexarIdentityReady) return;
+    window.__lexarIdentityReady = true;
 
     window.netlifyIdentity.on('init', function (user) {
       if (user) {
         unlockApp(user);
-      } else if (hasPendingAuthToken()) {
+      } else if (hasToken) {
         if (gate) gate.style.display = 'none';
         window.netlifyIdentity.open();
-      } else {
-        lockApp();
+      } else if (gate) {
+        gate.style.display = 'flex';
       }
     });
 
@@ -7432,59 +7423,40 @@ ${articlesDetail}
       window.netlifyIdentity.close();
     });
 
-    window.netlifyIdentity.on('close', function () {
-      const current = window.netlifyIdentity.currentUser && window.netlifyIdentity.currentUser();
-      if (!current) {
-        if (window.location.hash) {
-          history.replaceState(null, '', window.location.pathname + window.location.search);
-        }
-        if (gate) gate.style.display = 'flex';
-      }
-    });
-
     window.netlifyIdentity.on('logout', function () {
       if (gate) gate.style.display = 'flex';
     });
 
     window.netlifyIdentity.on('error', function (err) {
       if (gate) gate.style.display = 'flex';
-      showStatus('Error de acceso: ' + (err && err.message ? err.message : 'verificá tu conexión o pedí una nueva invitación.'));
+      showStatus('Aviso: ' + (err && err.message ? err.message : 'el enlace venció. Tocá Ingresar y luego Forgot password.'));
     });
 
     window.netlifyIdentity.init({ APIUrl: API_URL });
   }
 
-  if (hasPendingAuthToken() && gate) {
-    gate.style.display = 'none';
-  }
-
   if (loginBtn) {
     loginBtn.addEventListener('click', function () {
       if (window.netlifyIdentity) {
-        bindIdentityEvents();
+        startIdentity();
         window.netlifyIdentity.open('login');
       } else {
-        showStatus('Cargando ventana de acceso...');
-        const s = document.createElement('script');
-        s.src = 'https://identity.netlify.com/v1/netlify-identity-widget.js';
-        s.onload = function () {
-          bindIdentityEvents();
-          if (window.netlifyIdentity) {
-            if (statusEl) statusEl.style.display = 'none';
-            window.netlifyIdentity.open('login');
-          }
-        };
-        s.onerror = function () {
-          showStatus('Tu navegador o bloqueador impidió abrir la ventana de inicio de sesión.');
-        };
-        document.head.appendChild(s);
+        showStatus('Abriendo ventana de acceso...');
       }
     });
   }
 
-  if (window.netlifyIdentity) {
-    bindIdentityEvents();
-  }
+  // Espera hasta que el widget externo termine de cargar
+  let checks = 0;
+  const timer = setInterval(function () {
+    checks++;
+    if (window.netlifyIdentity) {
+      clearInterval(timer);
+      startIdentity();
+    } else if (checks > 30) {
+      clearInterval(timer);
+    }
+  }, 150);
 })();
 </script>
 </body>
