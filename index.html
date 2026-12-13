@@ -7329,7 +7329,7 @@ ${articlesDetail}
   })();
   </script>
 <!-- ==================== BLOQUEO POR CORREO AUTORIZADO (NETLIFY IDENTITY) ==================== -->
-<div id="lexar-auth-gate" style="position:fixed;inset:0;z-index:30;background:#0f172a;color:#f8fafc;display:none;align-items:center;justify-content:center;padding:20px;font-family:'Inter',system-ui,sans-serif;">
+<div id="lexar-auth-gate" style="position:fixed;inset:0;z-index:40;background:#0f172a;color:#f8fafc;display:none;align-items:center;justify-content:center;padding:20px;font-family:'Inter',system-ui,sans-serif;">
   <div style="max-width:420px;width:100%;background:#1e293b;border:1px solid #334155;border-radius:20px;padding:32px 28px;text-align:center;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);">
     <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:16px;background:rgba(217,119,6,0.18);border:1px solid rgba(245,158,11,0.4);display:flex;align-items:center;justify-content:center;color:#fbbf24;">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -7410,46 +7410,54 @@ ${articlesDetail}
     bar.appendChild(logoutBtn);
   }
 
-  function bindAuth() {
-    if (!window.netlifyIdentity || window.__lexarIdentityBoundV2) return;
-    window.__lexarIdentityBoundV2 = true;
+  function runIdentity() {
+    if (!window.netlifyIdentity || window.__lexarAuthRun) return;
+    window.__lexarAuthRun = true;
 
-    const hadToken = hasToken();
+    const startedWithToken = hasToken();
 
     window.netlifyIdentity.on('init', function (user) {
       if (user) {
         hideGate();
         mountBadge(user);
-        try {
-          if (window.location.hash) {
-            history.replaceState(null, '', window.location.pathname + window.location.search);
-          }
-        } catch (e) {}
-      } else if (hadToken) {
-        hideGate();
-      } else {
-        showGate('');
+        if (startedWithToken && !sessionStorage.getItem('lexar_token_reloaded')) {
+          sessionStorage.setItem('lexar_token_reloaded', '1');
+          window.location.replace(window.location.pathname + window.location.search);
+        }
+        return;
       }
+
+      if (startedWithToken) {
+        hideGate();
+        setTimeout(function () {
+          if (window.netlifyIdentity && !(window.netlifyIdentity.currentUser && window.netlifyIdentity.currentUser())) {
+            window.netlifyIdentity.open();
+          }
+        }, 200);
+        return;
+      }
+
+      showGate('');
     });
 
     window.netlifyIdentity.on('login', function (user) {
       hideGate();
       mountBadge(user);
+      sessionStorage.removeItem('lexar_token_reloaded');
       try {
-        if (window.location.hash) {
-          history.replaceState(null, '', window.location.pathname + window.location.search);
-        }
+        history.replaceState(null, '', window.location.pathname + window.location.search);
       } catch (e) {}
       if (window.netlifyIdentity) window.netlifyIdentity.close();
     });
 
     window.netlifyIdentity.on('logout', function () {
+      sessionStorage.removeItem('lexar_token_reloaded');
       showGate('');
     });
 
     window.netlifyIdentity.on('error', function (err) {
       const m = err && err.message ? String(err.message) : '';
-      showGate(m ? 'Aviso: ' + m + ' — Reenviá la invitación o tocá Ingresar y luego Forgot password.' : 'No se pudo completar el enlace.');
+      showGate(m || 'No se pudo completar el enlace. Reenviá la invitación o usá Forgot password.');
     });
 
     window.netlifyIdentity.init({ APIUrl: API_URL });
@@ -7458,7 +7466,7 @@ ${articlesDetail}
   if (loginBtn) {
     loginBtn.addEventListener('click', function () {
       if (window.netlifyIdentity) {
-        bindAuth();
+        runIdentity();
         window.netlifyIdentity.open('login');
       } else {
         showGate('Cargando servicio de acceso...');
@@ -7466,17 +7474,17 @@ ${articlesDetail}
     });
   }
 
-  if (!hasToken()) {
-    showGate('');
+  if (hasToken()) {
+    hideGate();
   }
 
-  const timer = setInterval(function () {
+  const poll = setInterval(function () {
     if (window.netlifyIdentity) {
-      clearInterval(timer);
-      bindAuth();
+      clearInterval(poll);
+      runIdentity();
     }
   }, 100);
-  setTimeout(function () { clearInterval(timer); }, 5000);
+  setTimeout(function () { clearInterval(poll); }, 5000);
 })();
 </script>
 </body>
