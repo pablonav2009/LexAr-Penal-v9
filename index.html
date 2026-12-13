@@ -7329,7 +7329,7 @@ ${articlesDetail}
   })();
   </script>
   <!-- ==================== BLOQUEO POR CORREO AUTORIZADO (NETLIFY IDENTITY) ==================== -->
-<div id="lexar-auth-gate" style="position:fixed;inset:0;z-index:40;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:20px;font-family:'Inter',system-ui,sans-serif;">
+<div id="lexar-auth-gate" style="position:fixed;inset:0;z-index:40;background:#0f172a;color:#f8fafc;display:none;align-items:center;justify-content:center;padding:20px;font-family:'Inter',system-ui,sans-serif;">
   <div style="max-width:420px;width:100%;background:#1e293b;border:1px solid #334155;border-radius:20px;padding:32px 28px;text-align:center;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);">
     <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:16px;background:rgba(217,119,6,0.18);border:1px solid rgba(245,158,11,0.4);display:flex;align-items:center;justify-content:center;color:#fbbf24;">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -7343,12 +7343,15 @@ ${articlesDetail}
       LexAr NQN Pro
     </h2>
     <p style="font-size:13px;line-height:1.55;color:#cbd5e1;margin:0 0 22px;">
-      Esta aplicación es de uso privado. Ingresá con tu correo previamente autorizado por el administrador.
+      Esta aplicación es de uso privado. Para ingresar necesitás que tu correo electrónico haya sido previamente invitado y autorizado por el administrador.
     </p>
     <button type="button" id="lexar-login-btn" style="width:100%;padding:13px 18px;border-radius:12px;border:none;background:#d97706;color:#ffffff;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 10px 15px -3px rgba(217,119,6,0.35);">
       Ingresar con mi correo autorizado
     </button>
     <p id="lexar-auth-status" style="display:none;font-size:12px;color:#fbbf24;margin:12px 0 0;line-height:1.45;"></p>
+    <p style="font-size:11px;color:#94a3b8;margin:16px 0 0;line-height:1.45;">
+      Si recibiste una invitación por email, abrí el enlace de tu correo para crear tu contraseña por única vez.
+    </p>
   </div>
 </div>
 
@@ -7359,17 +7362,9 @@ ${articlesDetail}
   const loginBtn = document.getElementById('lexar-login-btn');
   const statusEl = document.getElementById('lexar-auth-status');
 
-  if (window.location.protocol === 'file:') {
-    if (gate) gate.style.display = 'none';
-    return;
-  }
+  if (window.location.protocol === 'file:') return;
 
-  // Detecta token de invitación o recuperación en hash (#) o query (?)
-  const fullUrl = window.location.href;
-  const hasToken = /(invite_token|recovery_token|confirmation_token)=/.test(fullUrl);
-  if (hasToken && gate) {
-    gate.style.display = 'none';
-  }
+  const hasToken = /(invite_token|recovery_token|confirmation_token)=/.test(window.location.href);
 
   function showStatus(msg) {
     if (!statusEl) return;
@@ -7380,6 +7375,14 @@ ${articlesDetail}
   function unlockApp(user) {
     if (gate) gate.style.display = 'none';
     mountUserSessionBadge(user);
+  }
+
+  function lockApp() {
+    if (hasToken) {
+      if (gate) gate.style.display = 'none';
+      return;
+    }
+    if (gate) gate.style.display = 'flex';
   }
 
   function mountUserSessionBadge(user) {
@@ -7403,7 +7406,7 @@ ${articlesDetail}
     bar.appendChild(logoutBtn);
   }
 
-  function startIdentity() {
+  function initWidget() {
     if (!window.netlifyIdentity || window.__lexarIdentityReady) return;
     window.__lexarIdentityReady = true;
 
@@ -7413,8 +7416,8 @@ ${articlesDetail}
       } else if (hasToken) {
         if (gate) gate.style.display = 'none';
         window.netlifyIdentity.open();
-      } else if (gate) {
-        gate.style.display = 'flex';
+      } else {
+        lockApp();
       }
     });
 
@@ -7423,13 +7426,23 @@ ${articlesDetail}
       window.netlifyIdentity.close();
     });
 
+    window.netlifyIdentity.on('close', function () {
+      const current = window.netlifyIdentity.currentUser && window.netlifyIdentity.currentUser();
+      if (!current) {
+        if (window.location.hash) {
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+        lockApp();
+      }
+    });
+
     window.netlifyIdentity.on('logout', function () {
-      if (gate) gate.style.display = 'flex';
+      lockApp();
     });
 
     window.netlifyIdentity.on('error', function (err) {
-      if (gate) gate.style.display = 'flex';
-      showStatus('Aviso: ' + (err && err.message ? err.message : 'el enlace venció. Tocá Ingresar y luego Forgot password.'));
+      lockApp();
+      showStatus('Aviso: ' + (err && err.message ? err.message : 'el enlace venció. Reenviá la invitación desde Netlify.'));
     });
 
     window.netlifyIdentity.init({ APIUrl: API_URL });
@@ -7438,24 +7451,24 @@ ${articlesDetail}
   if (loginBtn) {
     loginBtn.addEventListener('click', function () {
       if (window.netlifyIdentity) {
-        startIdentity();
+        initWidget();
         window.netlifyIdentity.open('login');
       } else {
-        showStatus('Abriendo ventana de acceso...');
+        showStatus('Cargando acceso...');
       }
     });
   }
 
-  // Espera hasta que el widget externo termine de cargar
-  let checks = 0;
-  const timer = setInterval(function () {
-    checks++;
+  let tries = 0;
+  const iv = setInterval(function () {
+    tries++;
     if (window.netlifyIdentity) {
-      clearInterval(timer);
-      startIdentity();
-    } else if (checks > 30) {
-      clearInterval(timer);
+      clearInterval(iv);
+      initWidget();
+    } else if (!hasToken && tries > 8) {
+      lockApp();
     }
+    if (tries > 30) clearInterval(iv);
   }, 150);
 })();
 </script>
