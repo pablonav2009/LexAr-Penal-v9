@@ -7329,7 +7329,7 @@ ${articlesDetail}
   })();
   </script>
 <!-- ==================== BLOQUEO POR CORREO AUTORIZADO (NETLIFY IDENTITY) ==================== -->
-<div id="lexar-auth-gate" style="position:fixed;inset:0;z-index:50;background:#0f172a;color:#f8fafc;display:none;align-items:center;justify-content:center;padding:20px;font-family:'Inter',system-ui,sans-serif;">
+<div id="lexar-auth-gate" style="position:fixed;inset:0;z-index:40;background:#0f172a;color:#f8fafc;display:none;align-items:center;justify-content:center;padding:20px;font-family:'Inter',system-ui,sans-serif;">
   <div style="max-width:420px;width:100%;background:#1e293b;border:1px solid #334155;border-radius:20px;padding:32px 28px;text-align:center;box-shadow:0 25px 50px -12px rgba(0,0,0,0.6);">
     <div style="width:56px;height:56px;margin:0 auto 16px;border-radius:16px;background:rgba(217,119,6,0.18);border:1px solid rgba(245,158,11,0.4);display:flex;align-items:center;justify-content:center;color:#fbbf24;">
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -7361,10 +7361,9 @@ ${articlesDetail}
 
   if (window.location.protocol === 'file:') return;
 
-  function readTokenType() {
+  function hasTokenInUrl() {
     const raw = (window.location.hash || '') + (window.location.search || '');
-    const m = raw.match(/(invite_token|recovery_token|confirmation_token|email_change_token)=([^&]+)/i);
-    return m ? m[1].toLowerCase() : '';
+    return /(invite_token|recovery_token|confirmation_token|email_change_token)=/i.test(raw);
   }
 
   function showGate(msg) {
@@ -7378,7 +7377,7 @@ ${articlesDetail}
     }
   }
 
-  function hideGate() {
+  function hideGate(cleanUrl) {
     if (statusEl) {
       statusEl.textContent = '';
       statusEl.style.display = 'none';
@@ -7386,6 +7385,11 @@ ${articlesDetail}
     if (gate) {
       gate.style.display = 'none';
       gate.style.pointerEvents = 'none';
+    }
+    if (cleanUrl && window.location.hash) {
+      try {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (e) {}
     }
   }
 
@@ -7410,52 +7414,44 @@ ${articlesDetail}
     bar.appendChild(logoutBtn);
   }
 
-  function connectIdentity() {
-    if (!window.netlifyIdentity || window.__lexarIdentityConnected) return;
-    window.__lexarIdentityConnected = true;
+  function bootIdentity() {
+    if (!window.netlifyIdentity || window.__lexarIdentityBooted) return;
+    window.__lexarIdentityBooted = true;
 
-    const tokenType = readTokenType();
+    const initialHasToken = hasTokenInUrl();
 
     window.netlifyIdentity.on('init', function (user) {
       if (user) {
-        hideGate();
+        hideGate(true);
         mountBadge(user);
-        if (window.location.hash) {
-          try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
-        }
         return;
       }
-
-      if (tokenType) {
-        hideGate();
+      if (initialHasToken || hasTokenInUrl()) {
+        hideGate(false);
         setTimeout(function () {
           if (window.netlifyIdentity && !(window.netlifyIdentity.currentUser && window.netlifyIdentity.currentUser())) {
-            window.netlifyIdentity.open(tokenType === 'invite_token' ? 'signup' : 'login');
+            window.netlifyIdentity.open();
           }
-        }, 100);
+        }, 150);
         return;
       }
-
       showGate('');
     });
 
     window.netlifyIdentity.on('login', function (user) {
-      hideGate();
+      hideGate(true);
       mountBadge(user);
-      if (window.location.hash) {
-        try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
-      }
       setTimeout(function () {
         if (window.netlifyIdentity) window.netlifyIdentity.close();
-      }, 60);
+      }, 80);
     });
 
     window.netlifyIdentity.on('close', function () {
       const current = window.netlifyIdentity.currentUser && window.netlifyIdentity.currentUser();
       if (current) {
-        hideGate();
+        hideGate(true);
         mountBadge(current);
-      } else if (!readTokenType()) {
+      } else {
         showGate('');
       }
     });
@@ -7465,8 +7461,12 @@ ${articlesDetail}
     });
 
     window.netlifyIdentity.on('error', function (err) {
-      const msg = err && err.message ? String(err.message) : '';
-      showGate(msg || 'No se pudo validar el enlace o el usuario. Reenviá la invitación desde Netlify.');
+      const m = err && err.message ? String(err.message) : '';
+      if (/User not found/i.test(m)) {
+        showGate('El enlace venció o el usuario aún no está confirmado. Reenviá la invitación desde Netlify (Users and sign-in → People) o entrá con Google si es Gmail.');
+      } else {
+        showGate(m || 'No se pudo completar el acceso.');
+      }
     });
 
     window.netlifyIdentity.init({ APIUrl: API_URL });
@@ -7475,27 +7475,25 @@ ${articlesDetail}
   if (loginBtn) {
     loginBtn.addEventListener('click', function () {
       if (window.netlifyIdentity) {
-        connectIdentity();
+        bootIdentity();
         window.netlifyIdentity.open('login');
-      } else {
-        showGate('Cargando servicio de acceso...');
       }
     });
   }
 
-  if (readTokenType()) {
-    hideGate();
+  if (hasTokenInUrl()) {
+    hideGate(false);
   }
 
   let ticks = 0;
-  const poll = setInterval(function () {
+  const interval = setInterval(function () {
     ticks++;
     if (window.netlifyIdentity) {
-      clearInterval(poll);
-      connectIdentity();
+      clearInterval(interval);
+      bootIdentity();
     } else if (ticks >= 30) {
-      clearInterval(poll);
-      if (!readTokenType()) showGate('');
+      clearInterval(interval);
+      if (!hasTokenInUrl()) showGate('');
     }
   }, 100);
 })();
