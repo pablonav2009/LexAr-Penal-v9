@@ -7364,7 +7364,11 @@ ${articlesDetail}
 
   if (window.location.protocol === 'file:') return;
 
-  const hasToken = /(invite_token|recovery_token|confirmation_token)=/.test(window.location.href);
+  function hasAuthToken() {
+    const h = window.location.hash || '';
+    const q = window.location.search || '';
+    return /(invite_token|recovery_token|confirmation_token|email_change_token)=/.test(h + q);
+  }
 
   function showStatus(msg) {
     if (!statusEl) return;
@@ -7372,13 +7376,20 @@ ${articlesDetail}
     statusEl.style.display = 'block';
   }
 
+  function clearStatus() {
+    if (!statusEl) return;
+    statusEl.textContent = '';
+    statusEl.style.display = 'none';
+  }
+
   function unlockApp(user) {
+    clearStatus();
     if (gate) gate.style.display = 'none';
     mountUserSessionBadge(user);
   }
 
   function lockApp() {
-    if (hasToken) {
+    if (hasAuthToken()) {
       if (gate) gate.style.display = 'none';
       return;
     }
@@ -7406,16 +7417,22 @@ ${articlesDetail}
     bar.appendChild(logoutBtn);
   }
 
-  function initWidget() {
+  function initIdentity() {
     if (!window.netlifyIdentity || window.__lexarIdentityReady) return;
     window.__lexarIdentityReady = true;
+
+    const hadTokenOnLoad = hasAuthToken();
 
     window.netlifyIdentity.on('init', function (user) {
       if (user) {
         unlockApp(user);
-      } else if (hasToken) {
+      } else if (hadTokenOnLoad) {
         if (gate) gate.style.display = 'none';
-        window.netlifyIdentity.open();
+        setTimeout(function () {
+          if (window.netlifyIdentity && !(window.netlifyIdentity.currentUser && window.netlifyIdentity.currentUser())) {
+            window.netlifyIdentity.open();
+          }
+        }, 120);
       } else {
         lockApp();
       }
@@ -7423,13 +7440,17 @@ ${articlesDetail}
 
     window.netlifyIdentity.on('login', function (user) {
       unlockApp(user);
-      window.netlifyIdentity.close();
+      setTimeout(function () {
+        if (window.netlifyIdentity) window.netlifyIdentity.close();
+      }, 80);
     });
 
     window.netlifyIdentity.on('close', function () {
       const current = window.netlifyIdentity.currentUser && window.netlifyIdentity.currentUser();
-      if (!current) {
-        if (window.location.hash) {
+      if (current) {
+        unlockApp(current);
+      } else {
+        if (window.location.hash && window.location.hash !== '#') {
           history.replaceState(null, '', window.location.pathname + window.location.search);
         }
         lockApp();
@@ -7442,7 +7463,12 @@ ${articlesDetail}
 
     window.netlifyIdentity.on('error', function (err) {
       lockApp();
-      showStatus('Aviso: ' + (err && err.message ? err.message : 'el enlace venció. Reenviá la invitación desde Netlify.'));
+      const rawMsg = err && err.message ? String(err.message) : '';
+      if (/User not found/i.test(rawMsg)) {
+        showStatus('Ese enlace de invitación o recuperación ya no es válido. Reenviá la invitación desde Netlify (Users and sign-in → People) y abrí el correo nuevo.');
+      } else if (rawMsg) {
+        showStatus('Aviso: ' + rawMsg);
+      }
     });
 
     window.netlifyIdentity.init({ APIUrl: API_URL });
@@ -7450,8 +7476,9 @@ ${articlesDetail}
 
   if (loginBtn) {
     loginBtn.addEventListener('click', function () {
+      clearStatus();
       if (window.netlifyIdentity) {
-        initWidget();
+        initIdentity();
         window.netlifyIdentity.open('login');
       } else {
         showStatus('Cargando acceso...');
@@ -7459,17 +7486,21 @@ ${articlesDetail}
     });
   }
 
-  let tries = 0;
-  const iv = setInterval(function () {
-    tries++;
+  if (hasAuthToken() && gate) {
+    gate.style.display = 'none';
+  }
+
+  let attempts = 0;
+  const poll = setInterval(function () {
+    attempts++;
     if (window.netlifyIdentity) {
-      clearInterval(iv);
-      initWidget();
-    } else if (!hasToken && tries > 8) {
+      clearInterval(poll);
+      initIdentity();
+    } else if (attempts >= 25) {
+      clearInterval(poll);
       lockApp();
     }
-    if (tries > 30) clearInterval(iv);
-  }, 150);
+  }, 120);
 })();
 </script>
 </body>
