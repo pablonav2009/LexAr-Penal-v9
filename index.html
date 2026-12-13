@@ -7361,46 +7361,112 @@ ${articlesDetail}
 
   if (window.location.protocol === 'file:') return;
 
-  function showGate() {
-    if (!gate) return;
-    gate.style.display = 'flex';
-    gate.style.pointerEvents = 'auto';
+  function hasTokenInUrl() {
+    const raw = (window.location.hash || '') + (window.location.search || '');
+    return /(invite_token|recovery_token|confirmation_token|email_change_token)=/i.test(raw);
   }
 
-  function hideGate() {
-    if (!gate) return;
-    gate.style.display = 'none';
-    gate.style.pointerEvents = 'none';
-    if (window.location.hash) {
-      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+  function showGate(msg) {
+    if (statusEl) {
+      statusEl.textContent = msg || '';
+      statusEl.style.display = msg ? 'block' : 'none';
+    }
+    if (gate) {
+      gate.style.display = 'flex';
+      gate.style.pointerEvents = 'auto';
     }
   }
 
-  function setMsg(txt) {
-    if (!statusEl) return;
-    statusEl.textContent = txt;
-    statusEl.style.display = txt ? 'block' : 'none';
+  function hideGate(cleanUrl) {
+    if (statusEl) {
+      statusEl.textContent = '';
+      statusEl.style.display = 'none';
+    }
+    if (gate) {
+      gate.style.display = 'none';
+      gate.style.pointerEvents = 'none';
+    }
+    if (cleanUrl && window.location.hash) {
+      try {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (e) {}
+    }
   }
 
-  function start() {
-    if (!window.netlifyIdentity || window.__lexarAuthStarted) return;
-    window.__lexarAuthStarted = true;
+  function mountBadge(user) {
+    const bar = document.getElementById('lexar-backup-floating');
+    if (!bar || document.getElementById('lexar-logout-btn')) return;
+
+    const emailLabel = document.createElement('span');
+    emailLabel.className = 'hidden md:inline text-slate-400 max-w-[140px] truncate pl-1 border-l border-slate-700';
+    emailLabel.textContent = user && user.email ? user.email : '';
+
+    const logoutBtn = document.createElement('button');
+    logoutBtn.id = 'lexar-logout-btn';
+    logoutBtn.type = 'button';
+    logoutBtn.className = 'px-2 py-0.5 rounded-full bg-rose-900/80 hover:bg-rose-700 text-rose-100 font-bold transition-colors';
+    logoutBtn.textContent = 'Salir';
+    logoutBtn.addEventListener('click', function () {
+      if (window.netlifyIdentity) window.netlifyIdentity.logout();
+    });
+
+    bar.appendChild(emailLabel);
+    bar.appendChild(logoutBtn);
+  }
+
+  function bootIdentity() {
+    if (!window.netlifyIdentity || window.__lexarIdentityBooted) return;
+    window.__lexarIdentityBooted = true;
+
+    const initialHasToken = hasTokenInUrl();
 
     window.netlifyIdentity.on('init', function (user) {
-      if (user) hideGate();
-      else showGate();
+      if (user) {
+        hideGate(true);
+        mountBadge(user);
+        return;
+      }
+      if (initialHasToken || hasTokenInUrl()) {
+        hideGate(false);
+        setTimeout(function () {
+          if (window.netlifyIdentity && !(window.netlifyIdentity.currentUser && window.netlifyIdentity.currentUser())) {
+            window.netlifyIdentity.open();
+          }
+        }, 150);
+        return;
+      }
+      showGate('');
     });
-    window.netlifyIdentity.on('login', function () {
-      hideGate();
-      setMsg('');
-      window.netlifyIdentity.close();
+
+    window.netlifyIdentity.on('login', function (user) {
+      hideGate(true);
+      mountBadge(user);
+      setTimeout(function () {
+        if (window.netlifyIdentity) window.netlifyIdentity.close();
+      }, 80);
     });
+
+    window.netlifyIdentity.on('close', function () {
+      const current = window.netlifyIdentity.currentUser && window.netlifyIdentity.currentUser();
+      if (current) {
+        hideGate(true);
+        mountBadge(current);
+      } else {
+        showGate('');
+      }
+    });
+
     window.netlifyIdentity.on('logout', function () {
-      showGate();
+      showGate('');
     });
+
     window.netlifyIdentity.on('error', function (err) {
-      showGate();
-      setMsg(err && err.message ? err.message : 'No se pudo completar el acceso con ese correo.');
+      const m = err && err.message ? String(err.message) : '';
+      if (/User not found/i.test(m)) {
+        showGate('El enlace venció o el usuario aún no está confirmado. Reenviá la invitación desde Netlify (Users and sign-in → People) o entrá con Google si es Gmail.');
+      } else {
+        showGate(m || 'No se pudo completar el acceso.');
+      }
     });
 
     window.netlifyIdentity.init({ APIUrl: API_URL });
@@ -7408,24 +7474,28 @@ ${articlesDetail}
 
   if (loginBtn) {
     loginBtn.addEventListener('click', function () {
-      setMsg('');
       if (window.netlifyIdentity) {
-        start();
+        bootIdentity();
         window.netlifyIdentity.open('login');
       }
     });
   }
 
-  const timer = setInterval(function () {
+  if (hasTokenInUrl()) {
+    hideGate(false);
+  }
+
+  let ticks = 0;
+  const interval = setInterval(function () {
+    ticks++;
     if (window.netlifyIdentity) {
-      clearInterval(timer);
-      start();
+      clearInterval(interval);
+      bootIdentity();
+    } else if (ticks >= 30) {
+      clearInterval(interval);
+      if (!hasTokenInUrl()) showGate('');
     }
-  }, 150);
-  setTimeout(function () {
-    clearInterval(timer);
-    if (!window.netlifyIdentity) showGate();
-  }, 4000);
+  }, 100);
 })();
 </script>
 </body>
