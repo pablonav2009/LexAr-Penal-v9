@@ -7553,6 +7553,30 @@ ${articlesDetail}
   }
 })();
 </script>
-  
+  <script>
+(function () {
+  function bajarCapsulaInferior() {
+    var bar = document.getElementById('lexar-backup-floating');
+    var btn = document.getElementById('lexar-logout-btn');
+    if (bar) {
+      bar.style.bottom = '24px';
+      bar.style.left = '8px';
+      bar.style.padding = '2px 7px';
+      bar.style.gap = '5px';
+      bar.style.fontSize = '10px';
+      bar.style.lineHeight = '1.1';
+    }
+    if (btn) {
+      btn.style.fontSize = '10px';
+      btn.style.padding = '2px 7px';
+      btn.style.lineHeight = '1';
+    }
+  }
+  window.addEventListener('load', bajarCapsulaInferior);
+  setTimeout(bajarCapsulaInferior, 500);
+  setTimeout(bajarCapsulaInferior, 1500);
+})();
+</script>
+</body>
 </body>
 </html>
