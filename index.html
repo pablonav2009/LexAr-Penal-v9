@@ -644,19 +644,7 @@
             </button>
           </div>
         </div>
-
-        <!-- Descarga del archivo HTML con la clave ya incrustada adentro -->
-        <div class="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-300/70 dark:border-amber-800/60 space-y-2">
-          <div class="text-xs font-bold text-amber-900 dark:text-amber-200">
-            ¿Usás esta app descargada en tu PC o celular?
-          </div>
-          <p class="text-[11px] opacity-85 leading-relaxed">
-            Algunos navegadores borran la memoria local al cerrar archivos descargados (<code>file://</code>). Pegá tu clave arriba y descargá una copia con tu API Key ya guardada adentro:
-          </p>
-          <button type="button" onclick="downloadHtmlWithEmbeddedKey()" class="w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow transition-colors">
-            Descargar App (.html) con mi API Key incluida
-          </button>
-        </div>
+       
       </div>
     </div>
   </div>
@@ -3842,40 +3830,7 @@
       }
     }
 
-    function downloadHtmlWithEmbeddedKey() {
-      const rawInput = sanitizeApiKey(document.getElementById('apikey-input').value) || state.customApiKey;
-      if (!rawInput) {
-        showToast('Primero pegá tu API Key en el campo de texto.', true);
-        return;
-      }
-
-      state.customApiKey = rawInput;
-      safeSetStorage('lexar_gemini_key', rawInput);
-      updateApiKeyBadge();
-
-      try {
-        let fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-        const safeEscapedKey = rawInput.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-        fullHtml = fullHtml.replace(
-          /const EMBEDDED_USER_API_KEY = "[^"]*";/,
-          `const EMBEDDED_USER_API_KEY = "${safeEscapedKey}";`
-        );
-
-        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'LexAr_NQN_Pro_Con_API.html';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('Archivo HTML descargado con tu API Key guardada adentro.');
-      } catch (e) {
-        showToast('No se pudo exportar el archivo HTML desde este visor.', true);
-      }
-    }
-
+    
     // ------------------------------------------------------------------------
     // 7. PERFIL GLOBAL (DEFENSA vs FISCALÍA MPF), NIVEL Y NAVEGACIÓN PRINCIPAL
     // ------------------------------------------------------------------------
