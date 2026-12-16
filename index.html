@@ -7508,18 +7508,41 @@ ${articlesDetail}
   }
 })();
 </script>
-  <script>
+ <script>
 (function () {
-  function bajarCapsulaInferior() {
+  function ajustarBarraYAireInferior() {
+    var tree = document.getElementById('sidebar-tree');
+    var mainScroll = document.getElementById('main-scroll-area');
+    var mobDrawer = document.getElementById('mobile-drawer');
     var bar = document.getElementById('lexar-backup-floating');
     var btn = document.getElementById('lexar-logout-btn');
+    var aviso = document.querySelector('div[style*="position:fixed;bottom:0"]');
+
+    if (tree) {
+      tree.style.paddingBottom = '64px';
+    }
+    if (mainScroll) {
+      mainScroll.style.paddingBottom = '64px';
+    }
+    if (mobDrawer) {
+      mobDrawer.style.paddingBottom = '76px';
+    }
+    if (aviso) {
+      aviso.style.fontSize = '9px';
+      aviso.style.lineHeight = '1.1';
+      aviso.style.padding = '2px 8px calc(2px + env(safe-area-inset-bottom, 0px))';
+      aviso.style.zIndex = '20';
+      aviso.style.pointerEvents = 'none';
+    }
     if (bar) {
-      bar.style.bottom = '24px';
-      bar.style.left = '8px';
+      bar.style.bottom = '20px';
+      bar.style.right = '12px';
+      bar.style.left = 'auto';
       bar.style.padding = '2px 7px';
       bar.style.gap = '5px';
       bar.style.fontSize = '10px';
       bar.style.lineHeight = '1.1';
+      bar.style.zIndex = '30';
     }
     if (btn) {
       btn.style.fontSize = '10px';
@@ -7527,11 +7550,11 @@ ${articlesDetail}
       btn.style.lineHeight = '1';
     }
   }
-  window.addEventListener('load', bajarCapsulaInferior);
-  setTimeout(bajarCapsulaInferior, 500);
-  setTimeout(bajarCapsulaInferior, 1500);
+
+  window.addEventListener('load', ajustarBarraYAireInferior);
+  setTimeout(ajustarBarraYAireInferior, 400);
+  setTimeout(ajustarBarraYAireInferior, 1200);
 })();
 </script>
-</body>
 </body>
 </html>
