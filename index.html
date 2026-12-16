@@ -3571,19 +3571,19 @@ let flashcardTopicFilter = 'all';
     function buildDynamicFlashcardDeck(shuffle = true, topicFilter = 'all') {
       const generated = [];
 
-      if (topicFilter === 'all' || topicFilter === 'delitos') {
+     if (topicFilter === 'all' || topicFilter === 'delitos') {
         CODIGO_PENAL_DATA.forEach(libro => {
           libro.subtemas.forEach(sub => {
             sub.articulos.forEach(art => {
               generated.push({
                 categoria: `Delitos • ${sub.titulo} • Art. ${art.numero}`,
-                frente: `¿Cuál es la escala penal, el régimen de acción y el enfoque de Fiscalía en "${art.titulo}" (Art. ${art.numero})?`, dorso: `Escala: ${art.escala}\nAcción: ${art.accion}\nBien jurídico: ${art.analisis.bienJuridico}\nFiscalía MPF: ${art.lineaFiscalia}` }); }); }); }); }  const sourcesByTopic = [ { topic: 'manual', arr: typeof MANUAL_PERSECUCION_SECTIONS !== 'undefined' ? MANUAL_PERSECUCION_SECTIONS : [] }, { topic: 'resoluciones', arr: typeof RESOLUCIONES_MPF_BLOQUE !== 'undefined' ? RESOLUCIONES_MPF_BLOQUE : [] }, { topic: 'instructivos', arr: typeof INSTRUCTIVOS_Y_MEDIACION_BLOQUE !== 'undefined' ? INSTRUCTIVOS_Y_MEDIACION_BLOQUE : [] } ];  sourcesByTopic.forEach(({ topic, arr }) => { if (topicFilter !== 'all' && topicFilter !== topic) return; arr.forEach(sec => { (sec.puntos \vert{}\vert{} []).forEach((pt, idx) => { generated.push({ categoria: `MPF • ${sec.titulo}`,
-              frente: `Repaso (${sec.titulo}) — Clave #${idx + 1}:`,
-              dorso: pt
+                frente: `¿Cuál es la escala penal, el régimen de acción y el enfoque de Fiscalía en "${art.titulo}" (Art. ${art.numero})?`,
+                dorso: `Escala: ${art.escala}\nAcción: ${art.accion}\nBien jurídico: ${art.analisis.bienJuridico}\nFiscalía MPF: ${art.lineaFiscalia}`
+              });
             });
           });
         });
-      });
+      }
 
       const baseCards = (topicFilter === 'all' || topicFilter === 'base') ? CONCURSO_FLASHCARDS : [];
       const fullDeck = [...baseCards, ...generated];
