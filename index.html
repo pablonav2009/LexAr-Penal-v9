@@ -146,6 +146,11 @@
             Escalas Penales
           </button>
         </div>
+        
+        <button onclick="openManualPersecucionView()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 px-3 rounded-xl border border-slate-700 flex items-center justify-center gap-1.5 font-semibold text-xs transition-all">
+          <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          <span>Manual Persecución Penal (Res. 19/19)</span>
+        </button>
       </div>
 
       <!-- Solapas Parte General / Parte Especial -->
@@ -3950,7 +3955,55 @@
       renderNavigationTrees();
       renderMainContent();
     }
+const MANUAL_PERSECUCION_SECTIONS = [
+      {
+        titulo: 'Caps. 1 a 4 • Principios, Interés Público, Policía y Conflictos Complejos',
+        puntos: [
+          'Autonomía funcional del MPF (Ley 2893 y Ley 2784), dirección exclusiva de la acción penal pública y principios rectores: legalidad, objetividad, unidad de actuación y de criterio, oficiosidad, accesibilidad, gestión del conflicto, transparencia, publicidad, dependencia jerárquica, cooperación, observancia y perspectiva de género.',
+          'Resolución del conflicto primario (Art. 17 CPP) y juicio oral como última opción cuando haya grave afectación al interés público o mérito probatorio.',
+          'Los 10 supuestos de grave afectación al interés público (Punto 2.9): funcionarios en ejercicio, violencia grave, armas, integridad sexual (salvo simple en mayor o agravado), homicidio doloso, culposos graves/fatales con temeridad/fuga/alcohol o drogas, crimen organizado, violencia doméstica/género o maltrato infantil, condenados bajo tratamiento penitenciario y hechos de conmoción/repercusión pública.',
+          'Dirección funcional del fiscal sobre la Policía de Neuquén (prevalece el criterio técnico-jurídico sobre lo administrativo), presencia en hechos graves, preservación de escena (Anexo A) y abordaje de conflictos públicos complejos con mediación y Anexo B.'
+        ]
+      },
+      {
+        titulo: 'Caps. 5 a 7 • Víctima, Imputado, Coerción, Flagrancia y Violencia Familiar/Género',
+        puntos: [
+          'Derechos de la víctima y orden de prelación en caso de muerte; trato digno, evitar revictimización, información en lenguaje llano, derecho a ser escuchada antes de extinguir o suspender la acción y asistencia del SAVD.',
+          'Requisitos de cautelares y parámetros objetivos de riesgo procesal (Punto 7.4): arraigo suficiente a partir de 6 meses de residencia, domicilio fuera de la circunscripción, tipo de trabajo, informes de Migraciones, cercanía fronteriza o lazos en el exterior.',
+          'Detención de imputado en libertad (Art. 112 CPP, máximo 24 hs desde la orden) vs. aprehensión en flagrancia (Art. 111 CPP, plazo de 24 hs para audiencia de control contado desde la aprehensión).',
+          'Prisión preventiva (Art. 114 CPP, 1 año hasta la declaración de culpabilidad en juicio y prorrogable luego): peligro de fuga (Art. 114 bis), entorpecimiento (Art. 114 ter) y riesgo para víctima/familia (Art. 114 quater).',
+          'Medidas cautelares urgentes bajo Leyes 2212 y 2786 (prohibición de acercamiento/contacto, exclusión del hogar, cese de perturbación, armas, etc.) y remisión al juez competente en 24 hs si el hecho no constituye delito (o envío de copia a Familia si lo constituye).'
+        ]
+      },
+      {
+        titulo: 'Cap. 8 • Plazos Fatales, Valoración Inicial (60 Días), Salidas Alternativas y Pulmarí',
+        puntos: [
+          'Etapa preparatoria: 4 meses desde la formulación de cargos, con prórrogas ante Juez de Garantías y Colegio de Jueces; en asuntos complejos (Art. 224 CPP): 1 año de IPP, hasta 18 meses de preventiva y 4 años de duración máxima total (frente a los 3 años improrrogables ordinarios del Art. 87 CPP).',
+          'Valoración inicial en 60 días (Punto 8.4): desestimación (Anexo C), criterio de oportunidad (Anexo D), conciliación o mediación (Ley 2879), archivo motivado (Anexo E) o apertura de IPP; revisión ante Fiscal Jefe o juez en 5 días.',
+          'Criterios de oportunidad (Art. 106 CPP) y las 12 causales de improcedencia del Punto 8.13 (entre ellas: más de 1 vez en el año por igual criterio/delito, homicidios dolosos, armas, violencia doméstica/género, integridad sexual, funcionarios en ejercicio, violencia grave, culposos graves con temeridad/fuga/alcohol o drogas, desobediencia en violencia de género, víctima vulnerable aprovechada, condenados en tratamiento penitenciario y conmoción pública).',
+          'Justicia indígena y Declaración de Pulmarí (Art. 109 CPP, Convenio 169 OIT, Arts. 19 CPP, 75 inc. 17 CN y 53 Const. NQN): requiere conflicto penal, solo miembros de comunidades reconocidas, en territorio reconocido, sin grave afectación al interés público, respeto a DD. HH. y resolución o aval de autoridad legitimada.',
+          'Oportunidad para proponer probation (Art. 108) y acuerdos plenos, parciales o juicio directo (Arts. 217, 221 y 222): con antelación al requerimiento de apertura a juicio (y en flagrancia para juicio directo, en formulación de cargos o dentro de los 10 días posteriores).'
+        ]
+      },
+      {
+        titulo: 'Caps. 9 a 20 y Anexos A–H • Competencia, Cadena de Custodia, Género, Cesura y Búsqueda',
+        puntos: [
+          'Cuestiones de competencia entre unidades o circunscripciones (resueltas por el Fiscal Jefe correspondiente o por el Fiscal General según el caso), Depósito de Evidencias, Oficina de Ejecución de la Pena y Oficina de Calidad Institucional.',
+          'Codificación y cadena de custodia (Cap. 14 y Anexos F, G y H): código de barras de 13 dígitos (1er dígito: circunscripción; 2do dígito: 1 Criminalística, 2 CMF/Equipo Interdisciplinario, 3 Comisaría/entrega voluntaria), planilla sin enmendaduras, armas descargadas/separadas, dinero en fajos de hasta 100 billetes con acta de conteo y muestras biológicas secadas a temperatura ambiente en papel (sin plástico húmedo).',
+          'Perspectiva de género (Cap. 15): recomendación de no prestar consentimiento fiscal a probation en delitos sexuales (salvo consentimiento expreso e informado de la víctima) y evaluar con cautela otros delitos en contexto de violencia de género.',
+          'Juicio de cesura (Cap. 16, Arts. 178-179 CPP): en la segunda fase se gradúa la pena partiendo del medio de la escala penal y ponderando atenuantes y agravantes (Arts. 40-41 CP).',
+          'Búsqueda de personas desaparecidas o extraviadas (Cap. 17): actuación inmediata sin esperar plazos, recabar datos personales, vestimenta, rutinas y celulares, dar aviso a Defensoría del Niño y Registro Nacional de Menores Extraviados (Ley 25.746) si hay menores, y derivar al fuero federal si surge trata de personas.'
+        ]
+      }
+    ];
 
+    function openManualPersecucionView() {
+      state.activeView = 'manual_persecucion';
+      state.selectedArticle = null;
+      document.getElementById('main-scroll-area').scrollTop = 0;
+      renderNavigationTrees();
+      renderMainContent();
+    }
     function setActiveBookTab(tabId) {
       state.activeBookTab = tabId;
       state.searchTerm = '';
@@ -4165,7 +4218,44 @@ ${pf.estrategiaProcesalNQN.map((t) => `  • ${t}`).join('\n')}`;
     // ------------------------------------------------------------------------
     function renderMainContent() {
       const container = document.getElementById('main-content');
+if (state.activeView === 'manual_persecucion') {
+        container.innerHTML = `
+          <div class="space-y-6 animate-fade-in">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <button onclick="goHome()" class="text-xs font-semibold flex items-center gap-1 opacity-70 hover:opacity-100 transition-opacity">
+                ← Volver al Panel Principal
+              </button>
+              <span class="text-[11px] font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                Resoluciones N° 09/2018 y N° 19/2019 (2ª Ed.) • MPF Neuquén
+              </span>
+            </div>
 
+            <div class="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-2">
+              <h2 class="text-2xl sm:text-3xl font-serif font-bold">Manual de Política de Persecución Penal</h2>
+              <p class="text-xs sm:text-sm opacity-75 leading-relaxed">
+                Síntesis operativa de los 20 capítulos y Anexos A–H para consulta rápida en trabajo y estudio sin sobrecargar la aplicación.
+              </p>
+            </div>
+
+            <div class="space-y-4">
+              ${MANUAL_PERSECUCION_SECTIONS.map(sec => `
+                <div class="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-3">
+                  <h3 class="text-base font-bold text-amber-700 dark:text-amber-400">${escapeHtml(sec.titulo)}</h3>
+                  <ul class="space-y-2">
+                    ${sec.puntos.map(p => `
+                      <li class="flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed opacity-90">
+                        <span class="w-1.5 h-1.5 mt-2 rounded-full bg-amber-500 shrink-0"></span>
+                        <span>${escapeHtml(p)}</span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
       if (state.activeView === 'study') {
         renderStudyAcademyView(container);
         return;
