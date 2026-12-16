@@ -3658,6 +3658,107 @@ let flashcardTopicFilter = 'all';
       renderMainContent();
       showToast(`Mazo mezclado: ${ACTIVE_FLASHCARDS_DECK.length} tarjetas disponibles.`);
     }
+    let aiGeneratedFlashcards = [];
+
+    function buildOfflineTopicFlashcards(topicText) {
+      const q = (topicText || '').toLowerCase().trim();
+      const cards = [];
+
+      if (typeof CODIGO_PENAL_DATA !== 'undefined' && Array.isArray(CODIGO_PENAL_DATA)) {
+        CODIGO_PENAL_DATA.forEach(libro => {
+          (libro.subtemas || []).forEach(sub => {
+            (sub.articulos || []).forEach(art => {
+              const hay = `${art.numero} ${art.titulo} ${art.texto} ${art.lineaFiscalia}`.toLowerCase();
+              if (!q || hay.includes(q)) {
+                cards.push({
+                  categoria: `IA / Base • Art. ${art.numero}`,
+                  frente: `¿Qué escala, acción y pauta de Fiscalía rigen en "${art.titulo}" (Art. ${art.numero})?`,
+                  dorso: `Escala: ${art.escala}\nAcción: ${art.accion}\nFiscalía MPF: ${art.lineaFiscalia}`
+                });
+              }
+            });
+          });
+        });
+      }
+
+      return cards.slice(0, 4);
+    }
+
+    async function generateAiFlashcards() {
+      const inputEl = document.getElementById('flashcard-ai-topic');
+      const btnEl = document.getElementById('flashcard-ai-btn');
+      const topic = (inputEl ? inputEl.value : '').trim() || 'Código Penal Argentino, CPP Neuquén (Ley 2784) y Manual MPF Neuquén';
+
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Generando...';
+      }
+
+      const prompt = `Generá 4 flashcards de estudio y concurso sobre: "${topic}" (contexto penal y procesal penal de la Provincia del Neuquén, Ley 2784 y Manual MPF).
+Devolvé ÚNICAMENTE un JSON válido con este formato exacto:
+[{"categoria":"Tema o Art.","frente":"Pregunta clara y puntual...","dorso":"Respuesta precisa y operativa..."}]`;
+
+      const schemaConfig = {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              categoria: { type: 'STRING' },
+              frente: { type: 'STRING' },
+              dorso: { type: 'STRING' }
+            },
+            required: ['categoria', 'frente', 'dorso']
+          }
+        }
+      };
+
+      const apiRes = typeof callGeminiAPI === 'function'
+        ? await callGeminiAPI(
+            prompt,
+            'Sos un especialista en Derecho Penal Argentino, CPP Neuquén (Ley 2784) y normativa del MPF Neuquén.',
+            schemaConfig
+          )
+        : { ok: false };
+
+      let newCards = [];
+      if (apiRes && apiRes.ok) {
+        const parsed = typeof extractAndParseJson === 'function' ? extractAndParseJson(apiRes.text) : null;
+        if (Array.isArray(parsed)) {
+          newCards = parsed
+            .filter(item => item && item.frente && item.dorso)
+            .map(item => ({
+              categoria: `IA • ${String(item.categoria || topic).slice(0, 60)}`,
+              frente: String(item.frente),
+              dorso: String(item.dorso)
+            }));
+        }
+      }
+
+      if (newCards.length === 0) {
+        newCards = buildOfflineTopicFlashcards(topic);
+      }
+
+      if (newCards.length > 0) {
+        aiGeneratedFlashcards = [...newCards, ...aiGeneratedFlashcards];
+        ACTIVE_FLASHCARDS_DECK = [...newCards, ...getActiveFlashcardsDeck()];
+        state.flashcardIdx = 0;
+        state.flashcardFlipped = false;
+        renderMainContent();
+        showToast(
+          apiRes && apiRes.ok
+            ? `Se agregaron ${newCards.length} flashcards con IA.`
+            : `Se agregaron ${newCards.length} flashcards de repaso sobre el tema.`
+        );
+      } else {
+        showToast('No se pudieron generar tarjetas para ese tema.', true);
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = '+ Flashcards IA';
+        }
+      }
+    }
     // ------------------------------------------------------------------------
     // 4C. BASE OPERATIVA DE ATENCIÓN AL PÚBLICO (UAP), ASIGNACIÓN DE CASOS (UAC)
     //     Y SECUESTROS / CADENA DE CUSTODIA (MANUAL POLÍTICA CRIMINAL MPF NQN)
@@ -6074,7 +6175,22 @@ const RESOLUCIONES_MPF_BLOQUE = [
                 ↻ Mezclar Mazo
               </button>
             </div>
-
+           <div class="p-3.5 rounded-2xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                id="flashcard-ai-topic"
+                placeholder="Tema o artículo para crear flashcards con IA (ej: Art. 166, prisión preventiva, mediación)..."
+                class="flex-1 p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs outline-none focus:border-indigo-500"
+              />
+              <button
+                type="button"
+                id="flashcard-ai-btn"
+                onclick="generateAiFlashcards()"
+                class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 shadow transition-colors"
+              >
+                + Flashcards IA
+              </button>
+            </div>
             <div class="flex items-center justify-between text-xs font-semibold opacity-75 px-1">
               <span>Tarjeta <strong>${safeIdx + 1}</strong> de <strong>${deck.length}</strong></span>
               <span>${state.flashcardFlipped ? 'Dorso • Respuesta' : 'Frente • Consigna'}</span>
