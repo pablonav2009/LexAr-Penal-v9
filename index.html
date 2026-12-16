@@ -4218,7 +4218,31 @@ ${pf.estrategiaProcesalNQN.map((t) => `  • ${t}`).join('\n')}`;
     // ------------------------------------------------------------------------
     function renderMainContent() {
       const container = document.getElementById('main-content');
-if (state.activeView === 'manual_persecucion') {
+const RESOLUCIONES_MPF_BLOQUE = [
+        {
+          titulo: 'Estructura, Regiones y Tecnología • Res. 30/25, 7/26, 16/26, 27/26, 23/25 y 31/26',
+          puntos: [
+            'Res. 30/25 (20/10/2025): dispone el funcionamiento del Centro de Análisis Delictivo (CAD, art. 34 Ley 2893) vinculado con Calidad Institucional para recabar datos, aplicar SQL/Power BI/IA y elaborar informes criminológicos y económico-contables.',
+            'Res. 7/26 (21/05/2026): crea en Región Confluencia la Unidad Fiscal de Ejecución Penal y Leyes Especiales (condenas, incidentes, reglas de conducta y delitos contra animales: Ley 14.346, Ley 26.912, Ley 27.330, art. 301 bis CP con animales y Ley 22.421), crea la Oficina de Asuntos Extrapenales (art. 12 inc. g Ley 2893) y renombra la Unidad Fiscal de Delitos Ambientales.',
+            'Res. 16/2026 (11/08/2026) y Res. 27/2026 (oct/2026): determinan la estructura orgánica de la Región Alto Neuquén y de la Región del Pehuén en el marco de las siete regiones (Res. 5/26 y 6/26), con adecuación en GEMA.',
+            'Res. 23/25 (16/07/2025) y Res. 31/26 (20/11/2026): precisan que la Oficina de Tecnología de la Información atiende procesos internos, bases de datos, indicadores y asistencia técnica fiscal, coordinando con la Dirección General de Informática del Poder Judicial.'
+          ]
+        },
+        {
+          titulo: 'Competencia Temática, Secuestros y Armas • Res. 37/19, 23/23, 07/21 y 15/26',
+          puntos: [
+            'Res. 37/19 (21/10/2019): amplía el abordaje de la fiscalía especializada en delitos contra los animales y fauna silvestre en el territorio provincial junto con las unidades territoriales y mediación.',
+            'Res. 23/23 (27/10/2023): incorpora a la Unidad Fiscal Especializada en Violencia contra las Mujeres, Diversidades y Delitos Sexuales la investigación de delitos en contexto de violencia doméstica (Ley Provincial N° 2785).',
+            'Res. 07/21 (31/03/2021): habilita la disposición de secuestros tras el informe de Coordinación y Gestión si no hay observaciones de la unidad fiscal en 10 días hábiles desde la remisión del Anexo I (art. 154 CPP).',
+            'Res. 15/26 (06/08/2026): dispone la entrega al RENAR (ex ANMAC, Dec. 445/25) de armas de fuego y material controlado de los Anexos I y II para traslado y destrucción conforme Ley 25.938 y Dec. 531/05.'
+          ]
+        }
+      ];
+
+      if (state.activeView === 'manual_persecucion') {
+        const mpfTab = state.mpfInstitutionalTab || 'manual';
+        const cardsSource = mpfTab === 'disposiciones' ? RESOLUCIONES_MPF_BLOQUE : MANUAL_PERSECUCION_SECTIONS;
+
         container.innerHTML = `
           <div class="space-y-6 animate-fade-in">
             <div class="flex items-center justify-between flex-wrap gap-2">
@@ -4226,19 +4250,44 @@ if (state.activeView === 'manual_persecucion') {
                 ← Volver al Panel Principal
               </button>
               <span class="text-[11px] font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                Resoluciones N° 09/2018 y N° 19/2019 (2ª Ed.) • MPF Neuquén
+                Política y Disposiciones • MPF Neuquén
               </span>
             </div>
 
-            <div class="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-2">
-              <h2 class="text-2xl sm:text-3xl font-serif font-bold">Manual de Política de Persecución Penal</h2>
-              <p class="text-xs sm:text-sm opacity-75 leading-relaxed">
-                Síntesis operativa de los 20 capítulos y Anexos A–H para consulta rápida en trabajo y estudio sin sobrecargar la aplicación.
-              </p>
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+              <div class="p-6 space-y-2">
+                <h2 class="text-2xl sm:text-3xl font-serif font-bold">Manual de Política de Persecución Penal y Disposiciones</h2>
+                <p class="text-xs sm:text-sm opacity-75 leading-relaxed">
+                  Síntesis operativa para consulta rápida en trabajo y estudio, dividida entre el Manual (Res. 09/18 y 19/19) y las Resoluciones / Protocolos del MPF.
+                </p>
+              </div>
+
+              <div class="px-6 border-t border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-950/70 flex gap-2 overflow-x-auto">
+                <button
+                  onclick="state.mpfInstitutionalTab = 'manual'; renderMainContent();"
+                  class="px-4 py-2.5 text-xs font-bold border-b-2 transition-all shrink-0 ${
+                    mpfTab === 'manual'
+                      ? 'text-amber-700 dark:text-amber-400 border-amber-600 bg-white dark:bg-slate-900'
+                      : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
+                  }"
+                >
+                  1. Manual Persecución Penal (Res. 19/19)
+                </button>
+                <button
+                  onclick="state.mpfInstitutionalTab = 'disposiciones'; renderMainContent();"
+                  class="px-4 py-2.5 text-xs font-bold border-b-2 transition-all shrink-0 ${
+                    mpfTab === 'disposiciones'
+                      ? 'text-amber-700 dark:text-amber-400 border-amber-600 bg-white dark:bg-slate-900'
+                      : 'text-slate-600 dark:text-slate-400 border-transparent hover:text-slate-900 dark:hover:text-white'
+                  }"
+                >
+                  2. Disposiciones y Protocolos
+                </button>
+              </div>
             </div>
 
             <div class="space-y-4">
-              ${MANUAL_PERSECUCION_SECTIONS.map(sec => `
+              ${cardsSource.map(sec => `
                 <div class="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-3">
                   <h3 class="text-base font-bold text-amber-700 dark:text-amber-400">${escapeHtml(sec.titulo)}</h3>
                   <ul class="space-y-2">
