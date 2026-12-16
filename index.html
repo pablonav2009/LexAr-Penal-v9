@@ -7508,7 +7508,7 @@ ${articlesDetail}
   }
 })();
 </script>
- <script>
+  <script>
 (function () {
   function ajustarBarraYAireInferior() {
     var tree = document.getElementById('sidebar-tree');
@@ -7536,8 +7536,10 @@ ${articlesDetail}
     }
     if (bar) {
       bar.style.bottom = '20px';
-      bar.style.right = '12px';
-      bar.style.left = 'auto';
+      bar.style.left = '50%';
+      bar.style.right = 'auto';
+      bar.style.transform = 'translateX(-50%)';
+      bar.style.maxWidth = 'calc(100vw - 24px)';
       bar.style.padding = '2px 7px';
       bar.style.gap = '5px';
       bar.style.fontSize = '10px';
