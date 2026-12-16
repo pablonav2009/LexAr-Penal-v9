@@ -4404,66 +4404,45 @@ ${pf.estrategiaProcesalNQN.map((t) => `  • ${t}`).join('\n')}`;
           </div>
         `;
       } else if (subTab === 'fiscalia_detallada') {
-        const artPrefix = `${art.numero}_`;
-        const allTasksCount = pf.primeras24hs.length + pf.diligenciasYPericias.length + pf.estrategiaProcesalNQN.length;
-        let completedCount = 0;
-
-        const renderChecklistSection = (sectionKey, badgeText, badgeColor, titleText, items) => {
+        const renderGuidanceSection = (badgeText, badgeColor, titleText, items) => {
           return `
             <div class="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-3">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider ${badgeColor}">
-                    ${badgeText}
-                  </span>
-                  <h4 class="font-bold text-sm">${titleText}</h4>
-                </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider ${badgeColor}">
+                  ${badgeText}
+                </span>
+                <h4 class="font-bold text-sm">${titleText}</h4>
               </div>
-              <div class="space-y-2.5">
-                ${items.map((item, idx) => {
-                  const taskId = `${artPrefix}${sectionKey}_${idx}`;
-                  const isChecked = !!state.checkedFiscalTasks[taskId];
-                  if (isChecked) completedCount++;
-                  const safeTaskId = taskId.replace(/'/g, "\\'");
-                  return `
-                    <label onclick="toggleFiscalTask('${safeTaskId}')" class="flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                      isChecked
-                        ? 'bg-emerald-50/70 border-emerald-300 dark:bg-emerald-950/30 dark:border-emerald-800 opacity-80'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-amber-400'
-                    }">
-                      <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="event.stopPropagation()" class="mt-0.5 w-4 h-4 rounded accent-amber-600 cursor-pointer shrink-0" />
-                      <span class="text-xs sm:text-sm leading-relaxed ${isChecked ? 'line-through opacity-70' : ''}">${escapeHtml(item)}</span>
-                    </label>
-                  `;
-                }).join('')}
-              </div>
+              <ul class="space-y-2">
+                ${items.map((item, idx) => `
+                  <li class="flex items-start gap-3 p-3 rounded-xl border bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800">
+                    <span class="text-xs font-mono font-bold text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">${idx + 1}.</span>
+                    <span class="text-xs sm:text-sm leading-relaxed opacity-90">${escapeHtml(item)}</span>
+                  </li>
+                `).join('')}
+              </ul>
             </div>
           `;
         };
 
-        const sec1 = renderChecklistSection(
-          '24h',
-          'Etapa 1 • Urgente',
+        const sec1 = renderGuidanceSection(
+          'Etapa 1 • Primeras 24-48 hs',
           'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
-          'Primeras 24-48 Horas: Escena, Protección a Víctima y Secuestros',
+          'Escena, Protección a Víctima y Medidas Urgentes',
           pf.primeras24hs
         );
-        const sec2 = renderChecklistSection(
-          'pericias',
-          'Etapa 2 • Prueba Técnica',
+        const sec2 = renderGuidanceSection(
+          'Etapa 2 • Prueba y Oficios',
           'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-          'Producción Probatoria, Pericias Forenses y Oficios Clave',
+          'Diligencias, Pericias Forenses y Pedidos Clave',
           pf.diligenciasYPericias
         );
-        const sec3 = renderChecklistSection(
-          'procesal',
+        const sec3 = renderGuidanceSection(
           'Etapa 3 • Litigación NQN',
           'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300',
-          'Estrategia Procesal bajo CPP Neuquén (Ley 2784)',
+          'Criterios Procesales bajo CPP Neuquén (Ley 2784)',
           pf.estrategiaProcesalNQN
         );
-
-        const pct = Math.round((completedCount / Math.max(1, allTasksCount)) * 100);
 
         tabBodyHtml = `
           <div class="space-y-6 animate-fade-in">
@@ -4471,20 +4450,17 @@ ${pf.estrategiaProcesalNQN.map((t) => `  • ${t}`).join('\n')}`;
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                    Protocolo de Actuación • Ministerio Público Fiscal del Neuquén
+                    Pautas de Actuación • Ministerio Público Fiscal del Neuquén
                   </span>
-                  <h3 class="text-lg font-bold mt-0.5">Hoja de Ruta y Checklist de Investigación</h3>
+                  <h3 class="text-lg font-bold mt-0.5">Orientación de Investigación y Diligencias Relevantes</h3>
                 </div>
 
                 <div class="flex items-center gap-2 flex-wrap">
                   <button onclick="copyFiscalPlan('${safeNum}', '${safeTit}')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow transition-colors">
-                    Copiar Plan MPF
+                    Copiar Pautas MPF
                   </button>
                   <button onclick="openStudioForCurrentArticle()" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-900 hover:bg-amber-50 dark:hover:bg-slate-800 transition-colors">
                     Redactar Oficio / Resolución
-                  </button>
-                  <button onclick="resetFiscalTasksForArticle('${artPrefix.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold opacity-70 hover:opacity-100 border border-slate-300 dark:border-slate-700">
-                    Limpiar Tildes
                   </button>
                 </div>
               </div>
@@ -4492,16 +4468,6 @@ ${pf.estrategiaProcesalNQN.map((t) => `  • ${t}`).join('\n')}`;
               <p class="text-xs sm:text-sm leading-relaxed opacity-90">
                 <strong>Objetivo Estratégico:</strong> ${escapeHtml(pf.objetivoEstrategico)}
               </p>
-
-              <div class="pt-1">
-                <div class="flex items-center justify-between text-[11px] font-bold mb-1">
-                  <span>Progreso de diligencias verificadas en el legajo</span>
-                  <span>${completedCount} de ${allTasksCount} tareas (${pct}%)</span>
-                </div>
-                <div class="w-full h-2 rounded-full bg-amber-200/70 dark:bg-slate-800 overflow-hidden">
-                  <div class="h-full bg-amber-600 transition-all duration-300" style="width: ${pct}%"></div>
-                </div>
-              </div>
             </div>
 
             ${sec1}
@@ -4509,16 +4475,14 @@ ${pf.estrategiaProcesalNQN.map((t) => `  • ${t}`).join('\n')}`;
             ${sec3}
 
             <div class="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 space-y-3">
-              <div class="flex items-center justify-between flex-wrap gap-2">
-                <div>
-                  <h4 class="font-bold text-sm">Ampliar Plan de Investigación con IA (Caso Concreto)</h4>
-                  <p class="text-xs opacity-70">Ingresá un dato particular del legajo (ej. "hay testigos reservados", "el imputado es menor", "ocurrió en zona rural") para generar diligencias adicionales.</p>
-                </div>
+              <div>
+                <h4 class="font-bold text-sm">Ampliar Pautas de Investigación con IA (Caso Concreto)</h4>
+                <p class="text-xs opacity-70">Ingresá un dato particular del legajo (ej. "hay testigos reservados", "el imputado es menor", "ocurrió en zona rural") para generar diligencias adicionales.</p>
               </div>
               <div class="flex flex-col sm:flex-row gap-2">
                 <input type="text" id="fiscal-extra-context" placeholder="Ej: El hecho ocurrió de noche sin cámaras y el imputado tiene antecedentes..." class="flex-1 p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs outline-none focus:border-amber-500" />
                 <button id="fiscal-extra-btn" onclick="generateExtraFiscalPlan()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 transition-colors">
-                  Generar Tareas Extra IA
+                  Generar Pautas Extra IA
                 </button>
               </div>
               <div id="fiscal-extra-output" class="hidden p-4 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 text-xs sm:text-sm whitespace-pre-wrap leading-relaxed"></div>
