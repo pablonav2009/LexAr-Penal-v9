@@ -3565,7 +3565,60 @@
         dorso: '• Instrumento PÚBLICO: Se consuma con la sola creación o adulteración idónea (aunque no se haya usado todavía).\n• Instrumento PRIVADO: Se consuma recién con su USO efectivo (porque allí surge la posibilidad de perjuicio).'
       }
     ];
+let flashcardTopicFilter = 'all';
+    let ACTIVE_FLASHCARDS_DECK = null;
 
+    function buildDynamicFlashcardDeck(shuffle = true, topicFilter = 'all') {
+      const generated = [];
+
+      if (topicFilter === 'all' || topicFilter === 'delitos') {
+        CODIGO_PENAL_DATA.forEach(libro => {
+          libro.subtemas.forEach(sub => {
+            sub.articulos.forEach(art => {
+              generated.push({
+                categoria: `Delitos • ${sub.titulo} • Art. ${art.numero}`,
+                frente: `¿Cuál es la escala penal, el régimen de acción y el enfoque de Fiscalía en "${art.titulo}" (Art. ${art.numero})?`, dorso: `Escala: ${art.escala}\nAcción: ${art.accion}\nBien jurídico: ${art.analisis.bienJuridico}\nFiscalía MPF: ${art.lineaFiscalia}` }); }); }); }); }  const sourcesByTopic = [ { topic: 'manual', arr: typeof MANUAL_PERSECUCION_SECTIONS !== 'undefined' ? MANUAL_PERSECUCION_SECTIONS : [] }, { topic: 'resoluciones', arr: typeof RESOLUCIONES_MPF_BLOQUE !== 'undefined' ? RESOLUCIONES_MPF_BLOQUE : [] }, { topic: 'instructivos', arr: typeof INSTRUCTIVOS_Y_MEDIACION_BLOQUE !== 'undefined' ? INSTRUCTIVOS_Y_MEDIACION_BLOQUE : [] } ];  sourcesByTopic.forEach(({ topic, arr }) => { if (topicFilter !== 'all' && topicFilter !== topic) return; arr.forEach(sec => { (sec.puntos \vert{}\vert{} []).forEach((pt, idx) => { generated.push({ categoria: `MPF • ${sec.titulo}`,
+              frente: `Repaso (${sec.titulo}) — Clave #${idx + 1}:`,
+              dorso: pt
+            });
+          });
+        });
+      });
+
+      const baseCards = (topicFilter === 'all' || topicFilter === 'base') ? CONCURSO_FLASHCARDS : [];
+      const fullDeck = [...baseCards, ...generated];
+      if (!shuffle) return fullDeck;
+
+      const deck = [...fullDeck];
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    function getActiveFlashcardsDeck() {
+      if (!Array.isArray(ACTIVE_FLASHCARDS_DECK) || ACTIVE_FLASHCARDS_DECK.length === 0) {
+        ACTIVE_FLASHCARDS_DECK = buildDynamicFlashcardDeck(true, flashcardTopicFilter);
+      }
+      return ACTIVE_FLASHCARDS_DECK;
+    }
+
+    function setFlashcardTopicFilter(topicFilter) {
+      flashcardTopicFilter = topicFilter || 'all';
+      ACTIVE_FLASHCARDS_DECK = buildDynamicFlashcardDeck(true, flashcardTopicFilter);
+      state.flashcardIdx = 0;
+      state.flashcardFlipped = false;
+      renderMainContent();
+    }
+
+    function shuffleFlashcardsDeck() {
+      ACTIVE_FLASHCARDS_DECK = buildDynamicFlashcardDeck(true, flashcardTopicFilter);
+      state.flashcardIdx = 0;
+      state.flashcardFlipped = false;
+      renderMainContent();
+      showToast(`Mazo mezclado: ${ACTIVE_FLASHCARDS_DECK.length} tarjetas disponibles.`);
+    }
     // ------------------------------------------------------------------------
     // 4C. BASE OPERATIVA DE ATENCIÓN AL PÚBLICO (UAP), ASIGNACIÓN DE CASOS (UAC)
     //     Y SECUESTROS / CADENA DE CUSTODIA (MANUAL POLÍTICA CRIMINAL MPF NQN)
@@ -5936,12 +5989,49 @@ const RESOLUCIONES_MPF_BLOQUE = [
       }
 
       // 6) SUB-SOLAPA: FLASHCARDS DE MEMORIZACIÓN ACTIVA
-      else if (st === 'flashcards') {
-        const fc = CONCURSO_FLASHCARDS[state.flashcardIdx];
+     else if (st === 'flashcards') {
+        const deck = getActiveFlashcardsDeck();
+        const safeIdx = Math.min(Math.max(0, state.flashcardIdx || 0), deck.length - 1);
+        state.flashcardIdx = safeIdx;
+        const fc = deck[safeIdx];
+
         innerHtml = `
           <div class="space-y-6 animate-fade-in max-w-3xl mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5">
+                ${[
+                  { id: 'all', label: 'Todo' },
+                  { id: 'base', label: 'Plazos y Fallos' },
+                  { id: 'delitos', label: 'Delitos' },
+                  { id: 'manual', label: 'Manual MPF' },
+                  { id: 'resoluciones', label: 'Resoluciones' },
+                  { id: 'instructivos', label: 'Instructivos y Mediación' }
+                ].map(t => `
+                  <button
+                    type="button"
+                    onclick="setFlashcardTopicFilter('${t.id}')"
+                    class="px-3 py-1 rounded-full text-xs font-bold border transition-colors ${
+                      flashcardTopicFilter === t.id
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 opacity-80 hover:opacity-100'
+                    }"
+                  >
+                    ${t.label}
+                  </button>
+                `).join('')}
+              </div>
+
+              <button
+                type="button"
+                onclick="shuffleFlashcardsDeck()"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+              >
+                Mezclar / Nuevas Tarjetas
+              </button>
+            </div>
+
             <div class="flex items-center justify-between text-xs font-bold opacity-75">
-              <span>Tarjeta ${state.flashcardIdx + 1} de ${CONCURSO_FLASHCARDS.length}</span>
+              <span>Tarjeta ${safeIdx + 1} de ${deck.length}</span>
               <span>Hacé clic sobre la tarjeta para voltearla</span>
             </div>
 
@@ -5953,7 +6043,7 @@ const RESOLUCIONES_MPF_BLOQUE = [
                   : 'border-indigo-400/70 bg-white dark:bg-slate-900 hover:border-indigo-500'
               }"
             >
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2">
                 <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${
                   state.flashcardFlipped
                     ? 'bg-emerald-600 text-white'
@@ -5974,7 +6064,7 @@ const RESOLUCIONES_MPF_BLOQUE = [
               </div>
 
               <div class="text-center text-[11px] opacity-55 font-semibold">
-                Repaso Activo • Manual MPF Neuquén, Código Penal & Ley 2784
+                Repaso Activo • Manual MPF Neuquén, Resoluciones, Instructivos y Ley 2784
               </div>
             </div>
 
@@ -6473,13 +6563,17 @@ ${articlesDetail}
     }
 
     function nextFlashcard() {
-      state.flashcardIdx = (state.flashcardIdx + 1) % CONCURSO_FLASHCARDS.length;
+      const len = getActiveFlashcardsDeck().length;
+      if (!len) return;
+      state.flashcardIdx = (state.flashcardIdx + 1) % len;
       state.flashcardFlipped = false;
       renderMainContent();
     }
 
     function prevFlashcard() {
-      state.flashcardIdx = (state.flashcardIdx - 1 + CONCURSO_FLASHCARDS.length) % CONCURSO_FLASHCARDS.length;
+      const len = getActiveFlashcardsDeck().length;
+      if (!len) return;
+      state.flashcardIdx = (state.flashcardIdx - 1 + len) % len;
       state.flashcardFlipped = false;
       renderMainContent();
     }
