@@ -3568,24 +3568,63 @@
 let flashcardTopicFilter = 'all';
     let ACTIVE_FLASHCARDS_DECK = null;
 
+    function getMpfFlashcardBuckets() {
+      const buckets = [];
+      const candidates = [
+        { topic: 'manual', varName: 'MANUAL_PERSECUCION_SECTIONS' },
+        { topic: 'resoluciones', varName: 'RESOLUCIONES_MPF_BLOQUE' },
+        { topic: 'instructivos', varName: 'INSTRUCTIVOS_Y_MEDIACION_BLOQUE' }
+      ];
+
+      candidates.forEach(item => {
+        try {
+          const arr = new Function(`return typeof ${item.varName} !== "undefined" ? ${item.varName} : null;`)();
+          if (Array.isArray(arr) && arr.length > 0) {
+            buckets.push({ topic: item.topic, sections: arr });
+          }
+        } catch (e) {}
+      });
+
+      return buckets;
+    }
+
     function buildDynamicFlashcardDeck(shuffle = true, topicFilter = 'all') {
       const generated = [];
 
-     if (topicFilter === 'all' || topicFilter === 'delitos') {
-        CODIGO_PENAL_DATA.forEach(libro => {
-          libro.subtemas.forEach(sub => {
-            sub.articulos.forEach(art => {
-              generated.push({
-                categoria: `Delitos • ${sub.titulo} • Art. ${art.numero}`,
-                frente: `¿Cuál es la escala penal, el régimen de acción y el enfoque de Fiscalía en "${art.titulo}" (Art. ${art.numero})?`,
-                dorso: `Escala: ${art.escala}\nAcción: ${art.accion}\nBien jurídico: ${art.analisis.bienJuridico}\nFiscalía MPF: ${art.lineaFiscalia}`
+      if (topicFilter === 'all' || topicFilter === 'delitos') {
+        if (typeof CODIGO_PENAL_DATA !== 'undefined' && Array.isArray(CODIGO_PENAL_DATA)) {
+          CODIGO_PENAL_DATA.forEach(libro => {
+            (libro.subtemas || []).forEach(sub => {
+              (sub.articulos || []).forEach(art => {
+                generated.push({
+                  categoria: `Delitos • ${sub.titulo} • Art. ${art.numero}`,
+                  frente: `¿Cuál es la escala penal, el régimen de acción y la línea de Fiscalía en "${art.titulo}" (Art. ${art.numero})?`,
+                  dorso: `Escala: ${art.escala}\nAcción: ${art.accion}\nBien jurídico: ${art.analisis.bienJuridico}\nFiscalía MPF: ${art.lineaFiscalia}`
+                });
               });
             });
           });
-        });
+        }
       }
 
-      const baseCards = (topicFilter === 'all' || topicFilter === 'base') ? CONCURSO_FLASHCARDS : [];
+      const buckets = getMpfFlashcardBuckets();
+      buckets.forEach(({ topic, sections }) => {
+        if (topicFilter !== 'all' && topicFilter !== topic) return;
+        sections.forEach(sec => {
+          (sec.puntos || []).forEach((pt, idx) => {
+            generated.push({
+              categoria: `${topic === 'manual' ? 'Manual MPF' : topic === 'resoluciones' ? 'Resolución MPF' : 'Instructivo / Mediación'} • ${sec.titulo}`,
+              frente: `${sec.titulo} — Punto #${idx + 1}`,
+              dorso: pt
+            });
+          });
+        });
+      });
+
+      const baseCards = (topicFilter === 'all' || topicFilter === 'base') && typeof CONCURSO_FLASHCARDS !== 'undefined'
+        ? CONCURSO_FLASHCARDS
+        : [];
+
       const fullDeck = [...baseCards, ...generated];
       if (!shuffle) return fullDeck;
 
@@ -5993,27 +6032,33 @@ const RESOLUCIONES_MPF_BLOQUE = [
         const deck = getActiveFlashcardsDeck();
         const safeIdx = Math.min(Math.max(0, state.flashcardIdx || 0), deck.length - 1);
         state.flashcardIdx = safeIdx;
-        const fc = deck[safeIdx];
+        const fc = deck[safeIdx] || {
+          categoria: 'Sin tarjetas',
+          frente: 'No hay tarjetas disponibles para este filtro.',
+          dorso: 'Probá seleccionar "Todo" o pulsar "Mezclar / Nuevas Tarjetas".'
+        };
+
+        const topicTabs = [
+          { id: 'all', label: 'Todo' },
+          { id: 'base', label: 'Plazos y Fallos' },
+          { id: 'delitos', label: 'Delitos' },
+          { id: 'manual', label: 'Manual MPF' },
+          { id: 'resoluciones', label: 'Resoluciones' },
+          { id: 'instructivos', label: 'Instructivos y Mediación' }
+        ];
 
         innerHtml = `
-          <div class="space-y-6 animate-fade-in max-w-3xl mx-auto">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="space-y-5 animate-fade-in max-w-3xl mx-auto">
+            <div class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="flex flex-wrap gap-1.5">
-                ${[
-                  { id: 'all', label: 'Todo' },
-                  { id: 'base', label: 'Plazos y Fallos' },
-                  { id: 'delitos', label: 'Delitos' },
-                  { id: 'manual', label: 'Manual MPF' },
-                  { id: 'resoluciones', label: 'Resoluciones' },
-                  { id: 'instructivos', label: 'Instructivos y Mediación' }
-                ].map(t => `
+                ${topicTabs.map(t => `
                   <button
                     type="button"
                     onclick="setFlashcardTopicFilter('${t.id}')"
-                    class="px-3 py-1 rounded-full text-xs font-bold border transition-colors ${
+                    class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                       flashcardTopicFilter === t.id
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 opacity-80 hover:opacity-100'
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-indigo-400'
                     }"
                   >
                     ${t.label}
@@ -6024,58 +6069,70 @@ const RESOLUCIONES_MPF_BLOQUE = [
               <button
                 type="button"
                 onclick="shuffleFlashcardsDeck()"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shrink-0 transition-colors"
               >
-                Mezclar / Nuevas Tarjetas
+                ↻ Mezclar Mazo
               </button>
             </div>
 
-            <div class="flex items-center justify-between text-xs font-bold opacity-75">
-              <span>Tarjeta ${safeIdx + 1} de ${deck.length}</span>
-              <span>Hacé clic sobre la tarjeta para voltearla</span>
+            <div class="flex items-center justify-between text-xs font-semibold opacity-75 px-1">
+              <span>Tarjeta <strong>${safeIdx + 1}</strong> de <strong>${deck.length}</strong></span>
+              <span>${state.flashcardFlipped ? 'Dorso • Respuesta' : 'Frente • Consigna'}</span>
             </div>
 
             <div
               onclick="flipFlashcard()"
-              class="min-h-[280px] p-8 rounded-3xl border-2 cursor-pointer transition-all shadow-lg flex flex-col justify-between ${
+              class="min-h-[260px] p-6 sm:p-8 rounded-3xl border-2 cursor-pointer transition-all shadow-sm flex flex-col justify-between gap-6 ${
                 state.flashcardFlipped
-                  ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/30'
-                  : 'border-indigo-400/70 bg-white dark:bg-slate-900 hover:border-indigo-500'
+                  ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/25'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-400'
               }"
             >
               <div class="flex items-center justify-between gap-2">
-                <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider ${
+                <span class="px-3 py-1 rounded-full text-[11px] font-bold ${
                   state.flashcardFlipped
                     ? 'bg-emerald-600 text-white'
                     : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'
                 }">
-                  ${state.flashcardFlipped ? 'Respuesta / Regla Normativa' : escapeHtml(fc.categoria)}
+                  ${escapeHtml(fc.categoria)}
                 </span>
-                <span class="text-xs font-semibold opacity-60">
-                  ${state.flashcardFlipped ? 'Tocar para ver pregunta' : 'Tocar para ver respuesta'}
+                <span class="text-[11px] font-semibold opacity-60">
+                  ${state.flashcardFlipped ? 'Clic para ver consigna' : 'Clic para ver respuesta'}
                 </span>
               </div>
 
-              <div class="my-6 text-center">
+              <div class="text-left">
                 ${state.flashcardFlipped
-                  ? `<div class="text-sm sm:text-base whitespace-pre-wrap leading-relaxed font-medium text-left">${escapeHtml(fc.dorso)}</div>`
-                  : `<h3 class="text-xl sm:text-2xl font-serif font-bold leading-snug">${escapeHtml(fc.frente)}</h3>`
+                  ? `<div class="text-sm sm:text-base whitespace-pre-line leading-relaxed">${escapeHtml(fc.dorso)}</div>`
+                  : `<h3 class="text-lg sm:text-xl font-serif font-bold leading-snug">${escapeHtml(fc.frente)}</h3>`
                 }
               </div>
 
-              <div class="text-center text-[11px] opacity-55 font-semibold">
-                Repaso Activo • Manual MPF Neuquén, Resoluciones, Instructivos y Ley 2784
+              <div class="text-[11px] opacity-55 font-medium pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                Neuquén • Código Penal, Ley 2784 y Normativa Institucional MPF
               </div>
             </div>
 
-            <div class="flex items-center justify-between gap-3">
-              <button onclick="prevFlashcard()" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <div class="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onclick="prevFlashcard()"
+                class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
                 ← Anterior
               </button>
-              <button onclick="flipFlashcard()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow transition-colors">
-                Voltear Tarjeta
+              <button
+                type="button"
+                onclick="flipFlashcard()"
+                class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow transition-colors"
+              >
+                ${state.flashcardFlipped ? 'Ver Frente' : 'Voltear Tarjeta'}
               </button>
-              <button onclick="nextFlashcard()" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              <button
+                type="button"
+                onclick="nextFlashcard()"
+                class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
                 Siguiente →
               </button>
             </div>
