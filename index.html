@@ -4321,7 +4321,7 @@ if (state.activeView === 'manual_persecucion') {
               </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div onclick="openStudyView('valoracion_inicial')" class="p-5 rounded-2xl border-2 border-amber-400/70 dark:border-amber-600/60 bg-amber-50/40 dark:bg-amber-950/20 hover:border-amber-500 cursor-pointer transition-all hover:-translate-y-0.5 shadow-sm">
                 <div class="w-11 h-11 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3.5">
                   <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -4334,7 +4334,18 @@ if (state.activeView === 'manual_persecucion') {
                   Triaje de denuncias UAP/UAC, trabajo previo investigativo (60 días), criterios de oportunidad y cadena de custodia (Cap. 14).
                 </p>
               </div>
-
+              <div onclick="openManualPersecucionView()" class="p-5 rounded-2xl border border-amber-300/70 dark:border-amber-700/60 bg-white dark:bg-slate-900 hover:border-amber-500 cursor-pointer transition-all hover:-translate-y-0.5 shadow-sm">
+          <div class="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3.5">
+            <svg> class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          </div>
+          <div class="flex items-center gap-2 mb-1">
+            <h3 class="font-bold text-sm">Manual Persecución Penal</h3>
+            <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-600 text-white">19/19</span>
+          </div>
+          <p class="text-xs opacity-70 leading-relaxed">
+            Síntesis de los 20 capítulos y Anexos del Manual MPF Neuquén para estudio y consulta rápida.
+          </p>
+        </div>
               <div onclick="openStudyView('casos')" class="p-5 rounded-2xl border-2 border-emerald-400/60 dark:border-emerald-600/50 bg-emerald-50/40 dark:bg-emerald-950/20 hover:border-emerald-500 cursor-pointer transition-all hover:-translate-y-0.5 shadow-sm">
                 <div class="w-11 h-11 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3.5">
                   <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
