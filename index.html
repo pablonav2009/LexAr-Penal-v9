@@ -3565,7 +3565,57 @@
         dorso: '• Instrumento PÚBLICO: Se consuma con la sola creación o adulteración idónea (aunque no se haya usado todavía).\n• Instrumento PRIVADO: Se consuma recién con su USO efectivo (porque allí surge la posibilidad de perjuicio).'
       }
     ];
+    function buildDynamicFlashcardDeck(shuffle = true) {
+      const generated = [];
 
+      CODIGO_PENAL_DATA.forEach(libro => {
+        libro.subtemas.forEach(sub => {
+          sub.articulos.forEach(art => {
+            generated.push({
+              categoria: `${sub.titulo} • Art. ${art.numero}`,
+              frente: `¿Cuál es la escala penal, el régimen de acción y la línea principal en "${art.titulo}" (Art. ${art.numero})?`,
+              dorso: `Escala: ${art.escala}\nAcción: ${art.accion}\nBien jurídico: ${art.analisis.bienJuridico}\nFiscalía MPF: ${art.lineaFiscalia}`
+            });
+          });
+        });
+      });
+
+      const extraSources = [
+        ...(typeof MANUAL_PERSECUCION_SECTIONS !== 'undefined' ? MANUAL_PERSECUCION_SECTIONS : []),
+        ...(typeof RESOLUCIONES_MPF_BLOQUE !== 'undefined' ? RESOLUCIONES_MPF_BLOQUE : []),
+        ...(typeof INSTRUCTIVOS_Y_MEDIACION_BLOQUE !== 'undefined' ? INSTRUCTIVOS_Y_MEDIACION_BLOQUE : [])
+      ];
+
+      extraSources.forEach(sec => {
+        (sec.puntos || []).forEach((pt, i) => {
+          generated.push({
+            categoria: sec.titulo,
+            frente: `Repaso MPF (${sec.titulo}) — Punto clave #${i + 1}:`,
+            dorso: pt
+          });
+        });
+      });
+
+      const fullDeck = [...CONCURSO_FLASHCARDS, ...generated];
+      if (!shuffle) return fullDeck;
+
+      const deck = [...fullDeck];
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    let ACTIVE_FLASHCARDS_DECK = buildDynamicFlashcardDeck(true);
+
+    function shuffleFlashcardsDeck() {
+      ACTIVE_FLASHCARDS_DECK = buildDynamicFlashcardDeck(true);
+      state.flashcardIdx = 0;
+      state.flashcardFlipped = false;
+      renderMainContent();
+      showToast(`Mazo mezclado: ${ACTIVE_FLASHCARDS_DECK.length} tarjetas disponibles.`);
+    }
     // ------------------------------------------------------------------------
     // 4C. BASE OPERATIVA DE ATENCIÓN AL PÚBLICO (UAP), ASIGNACIÓN DE CASOS (UAC)
     //     Y SECUESTROS / CADENA DE CUSTODIA (MANUAL POLÍTICA CRIMINAL MPF NQN)
@@ -5937,12 +5987,15 @@ const RESOLUCIONES_MPF_BLOQUE = [
 
       // 6) SUB-SOLAPA: FLASHCARDS DE MEMORIZACIÓN ACTIVA
       else if (st === 'flashcards') {
-        const fc = CONCURSO_FLASHCARDS[state.flashcardIdx];
+        const fc = ACTIVE_FLASHCARDS_DECK[state.flashcardIdx];
         innerHtml = `
           <div class="space-y-6 animate-fade-in max-w-3xl mx-auto">
             <div class="flex items-center justify-between text-xs font-bold opacity-75">
-              <span>Tarjeta ${state.flashcardIdx + 1} de ${CONCURSO_FLASHCARDS.length}</span>
+              <span>Tarjeta ${state.flashcardIdx + 1} de ${ACTIVE_FLASHCARDS_DECK.length}</span>
               <span>Hacé clic sobre la tarjeta para voltearla</span>
+              <button type="button" onclick="shuffleFlashcardsDeck()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors">
+              Mezclar / Nuevas Tarjetas
+            </button>
             </div>
 
             <div
